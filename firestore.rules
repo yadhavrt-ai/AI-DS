@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidIndianPhone(phone) {
+      return phone is string && phone.matches('^[6-9][0-9]{9}$');
+    }
+
+    function symposiumIsOpen() {
+      return !exists(/databases/$(database)/documents/settings/symposium) ||
+        get(/databases/$(database)/documents/settings/symposium).data.registrationStatus == 'open';
+    }
+
+    function eventExistsAndOpen(eventId) {
+      return exists(/databases/$(database)/documents/events/$(eventId)) &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.registrationStatus == 'open';
+    }
+
+    function validTeamSize(data) {
+      let ev = get(/databases/$(database)/documents/events/$(data.eventId)).data;
+      let minSize = ev.keys().hasAll(['minTeamSize']) && ev.minTeamSize is number ? ev.minTeamSize : 1;
+      let totalSize = data.teamMembers.size() + 1;
+      return (
+        (data.participationType == 'Individual' &&
+          (ev.participationType == 'Individual' || ev.participationType == 'Both') &&
+          data.teamMembers.size() == 0) ||
+        (data.participationType == 'Team' &&
+          (ev.participationType == 'Team' || ev.participationType == 'Both') &&
+          data.teamName is string &&
+          data.teamName.size() >= 2 &&
+          data.teamLeader is map &&
+          data.teamLeader.name is string &&
+          data.teamLeader.name.size() >= 2 &&
+          isValidIndianPhone(data.teamLeader.phone) &&
+          totalSize >= minSize &&
+          totalSize <= ev.maxTeamSize)
+      );
+    }
+
+    // USERS collection: strictly private; admins can read/manage, users can only read their own doc,
+    // public users CANNOT create admin accounts.
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // EVENTS collection: public read, admin write.
+    match /events/{eventId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // COORDINATORS collection: public read, admin write.
+    match /coordinators/{coordinatorId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // PRIZES collection: public can read published prizes; admins can read/write all prizes.
+    match /prizes/{prizeId} {
+      allow read: if isAdmin() || resource.data.isPublished == true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // SETTINGS collection: public read, admin write.
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // REGISTRATION LOCKS: non-PII uniqueness tokens for (eventId + hashed email/phone).
+    // Public can `get` a specific lock doc during a transaction, NEVER `list` all locks.
+    match /registrationLocks/{lockId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if !exists(/databases/$(database)/documents/registrationLocks/$(lockId)) &&
+        request.resource.data.keys().hasAll(['eventId', 'registrationId', 'createdAt']) &&
+        request.resource.data.eventId is string &&
+        request.resource.data.registrationId is string &&
+        existsAfter(/databases/$(database)/documents/registrations/$(request.resource.data.registrationId));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // REGISTRATIONS collection:
+    // - Students can create valid registrations for open events when symposium is open.
+    // - Students CANNOT read, list, update, or delete other students' registrations.
+    // - Only admins can read, update, or delete registrations.
+    match /registrations/{registrationId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if symposiumIsOpen() &&
+        request.resource.data.registrationId == registrationId &&
+        request.resource.data.studentName is string &&
+        request.resource.data.studentName.size() >= 2 &&
+        request.resource.data.collegeName is string &&
+        request.resource.data.collegeName.size() >= 2 &&
+        request.resource.data.department is string &&
+        request.resource.data.department.size() >= 1 &&
+        request.resource.data.year is string &&
+        request.resource.data.year.size() >= 1 &&
+        isValidEmail(request.resource.data.email) &&
+        isValidIndianPhone(request.resource.data.phone) &&
+        request.resource.data.eventId is string &&
+        request.resource.data.eventName is string &&
+        request.resource.data.registrationStatus == 'confirmed' &&
+        eventExistsAndOpen(request.resource.data.eventId) &&
+        validTeamSize(request.resource.data);
+    }
+  }
+}

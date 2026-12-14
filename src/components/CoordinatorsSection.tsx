@@ -1,5 +1,6 @@
 import React from 'react';
 import { Award, GraduationCap, Phone, ShieldCheck, Users } from 'lucide-react';
+import { ScrollMaskText } from './CinematicMotion';
 import { ZigZagReveal } from './ZigZagReveal';
 import {
   CORE_CREW,
@@ -30,10 +31,12 @@ export const CoordinatorsSection: React.FC<CoordinatorsSectionProps> = ({
             <span className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">
               Leadership &amp; Support
             </span>
-            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
-              Organising Team &amp;{' '}
-              <span className="text-cyber-gradient">Faculty Coordinators</span>
-            </h2>
+            <ScrollMaskText delay={0.06}>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                Organising Team &amp;{' '}
+                <span className="text-cyber-gradient">Faculty Coordinators</span>
+              </h2>
+            </ScrollMaskText>
             <p className="mt-2 text-sm text-zinc-400">
               Meet our Faculty Coordinators, Core Crew, and Event Leaders guiding Tech
               Fest 2027.
@@ -55,7 +58,7 @@ export const CoordinatorsSection: React.FC<CoordinatorsSectionProps> = ({
                 delayMs={idx * 100}
                 innerClassName="h-full"
               >
-                <div className="glass-card flex h-full min-w-0 items-center justify-between gap-4 rounded-2xl border border-blue-400/30 p-5 transition-all hover:border-cyan-400/55 sm:p-6">
+                <div className="glass-card card-cinematic flex h-full min-w-0 items-center justify-between gap-4 rounded-2xl border border-blue-400/30 p-5 hover:border-cyan-400/55 sm:p-6">
                   <div className="min-w-0">
                     <span className="inline-block rounded-full border border-blue-400/35 bg-blue-500/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
                       {faculty.role}
@@ -92,7 +95,7 @@ export const CoordinatorsSection: React.FC<CoordinatorsSectionProps> = ({
                   delayMs={idx * 100}
                   innerClassName="h-full"
                 >
-                  <div className="glass-card h-full min-w-0 rounded-2xl border border-blue-400/25 p-5 transition-all hover:border-blue-400/55">
+                  <div className="glass-card card-cinematic h-full min-w-0 rounded-2xl border border-blue-400/25 p-5 hover:border-blue-400/55">
                     <span className="inline-block rounded-full border border-blue-400/30 bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-200">
                       {member.role}
                     </span>
@@ -120,7 +123,7 @@ export const CoordinatorsSection: React.FC<CoordinatorsSectionProps> = ({
                   delayMs={idx * 100}
                   innerClassName="h-full"
                 >
-                  <div className="glass-card h-full min-w-0 rounded-2xl border border-cyan-400/25 p-5 transition-all hover:border-cyan-400/55">
+                  <div className="glass-card card-cinematic h-full min-w-0 rounded-2xl border border-cyan-400/25 p-5 hover:border-cyan-400/55">
                     <span className="inline-block rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-200">
                       {leader.role}
                     </span>

@@ -17,3 +17,9 @@ dist-ssr/
 *.log
 *.tsbuildinfo
 .DS_Store
+
+# Firebase Admin SDK service account keys (NEVER commit!)
+*firebase-adminsdk*.json
+serviceAccountKey*.json
+service-account*.json
+scripts/admin-claims/key.json

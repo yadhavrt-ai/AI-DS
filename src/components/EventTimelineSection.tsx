@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { motion, useScroll, useSpring } from 'framer-motion';
 import { Calendar, CheckCircle2, Layers, Trophy } from 'lucide-react';
+import { ScrollMaskText } from './CinematicMotion';
 import { ZigZagReveal } from './ZigZagReveal';
 import { useResponsiveMotion } from '../hooks/useResponsiveMotion';
 import {
@@ -93,11 +94,13 @@ export const EventTimelineSection: React.FC<EventTimelineSectionProps> = ({
             <span className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">
               Symposium Journey
             </span>
-            <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
-              Event <span className="text-cyber-gradient">Timeline</span>
-            </h2>
+            <ScrollMaskText delay={0.06}>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                Event <span className="text-cyber-gradient">Timeline</span>
+              </h2>
+            </ScrollMaskText>
             <p className="mt-3 text-sm text-zinc-400">
-              Follow the verified milestones leading up to {formattedDate}.
+              Key milestones leading up to {formattedDate}.
             </p>
           </div>
         </ZigZagReveal>
@@ -142,7 +145,7 @@ export const EventTimelineSection: React.FC<EventTimelineSectionProps> = ({
                       direction={isLeft ? 'left' : 'right'}
                       delayMs={idx * 90}
                     >
-                      <div className="glass-card rounded-2xl border border-blue-500/25 p-5 shadow-[0_12px_36px_rgba(2,6,23,0.75)] transition-all duration-300 hover:border-cyan-400/55 sm:p-6">
+                      <div className="glass-card card-cinematic rounded-2xl border border-blue-500/25 p-5 shadow-[0_12px_36px_rgba(2,6,23,0.75)] hover:border-cyan-400/55 sm:p-6">
                         <span className="inline-block rounded-full border border-cyan-400/30 bg-blue-500/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-cyan-200">
                           {item.tag}
                         </span>

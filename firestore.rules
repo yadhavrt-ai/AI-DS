@@ -2,22 +2,51 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ---------- Auth & Role Helpers ----------
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isAdmin() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    // Admin access comes ONLY from a server-signed Firebase Auth custom claim.
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    // ---------- Field Validation Helpers ----------
     function isValidEmail(email) {
-      return email is string && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 120 &&
+        email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
     }
 
     function isValidIndianPhone(phone) {
       return phone is string && phone.matches('^[6-9][0-9]{9}$');
+    }
+
+    // Single authoritative event team-size config map: [minMembers, maxMembers]
+    function validEventId(ev) {
+      return ev in [
+        'ai-novative',
+        'mystery-mind',
+        'mind-decode',
+        'brain-volt',
+        'clip-wars'
+      ];
+    }
+
+    function eventLimits(ev) {
+      return {
+        'ai-novative': [3, 3],
+        'mystery-mind': [2, 4],
+        'mind-decode': [1, 1],
+        'brain-volt': [2, 3],
+        'clip-wars': [1, 1]
+      }[ev];
     }
 
     function symposiumIsOpen() {
@@ -25,100 +54,147 @@ service cloud.firestore {
         get(/databases/$(database)/documents/settings/symposium).data.registrationStatus == 'open';
     }
 
-    function eventExistsAndOpen(eventId) {
-      return exists(/databases/$(database)/documents/events/$(eventId)) &&
-        get(/databases/$(database)/documents/events/$(eventId)).data.registrationStatus == 'open';
+    function eventIsOpen(ev) {
+      return !exists(/databases/$(database)/documents/events/$(ev)) ||
+        get(/databases/$(database)/documents/events/$(ev)).data.registrationStatus == 'open';
     }
 
-    function validTeamSize(data) {
-      let ev = get(/databases/$(database)/documents/events/$(data.eventId)).data;
-      let minSize = ev.keys().hasAll(['minTeamSize']) && ev.minTeamSize is number ? ev.minTeamSize : 1;
-      let totalSize = data.teamMembers.size() + 1;
-      return (
-        (data.participationType == 'Individual' &&
-          (ev.participationType == 'Individual' || ev.participationType == 'Both') &&
-          data.teamMembers.size() == 0) ||
-        (data.participationType == 'Team' &&
-          (ev.participationType == 'Team' || ev.participationType == 'Both') &&
-          data.teamName is string &&
-          data.teamName.size() >= 2 &&
-          data.teamLeader is map &&
-          data.teamLeader.name is string &&
-          data.teamLeader.name.size() >= 2 &&
-          isValidIndianPhone(data.teamLeader.phone) &&
-          totalSize >= minSize &&
-          totalSize <= ev.maxTeamSize)
-      );
+    function isValidMember(m) {
+      return m is map &&
+        m.keys().hasAll(['name', 'phone']) &&
+        m.keys().hasOnly(['name', 'phone', 'department', 'year']) &&
+        m.name is string &&
+        m.name.size() >= 2 &&
+        m.name.size() <= 100 &&
+        isValidIndianPhone(m.phone) &&
+        (!('department' in m) || (m.department is string && m.department.size() <= 80)) &&
+        (!('year' in m) || (m.year is string && m.year.size() <= 30));
     }
 
-    // USERS collection: strictly private; admins can read/manage, users can only read their own doc,
-    // public users CANNOT create admin accounts.
-    match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
-      allow create, update, delete: if isAdmin();
+    function validMembersList(members, minSize, maxSize) {
+      return members is list &&
+        members.size() >= minSize &&
+        members.size() <= maxSize &&
+        (members.size() < 1 || isValidMember(members[0])) &&
+        (members.size() < 2 || isValidMember(members[1])) &&
+        (members.size() < 3 || isValidMember(members[2])) &&
+        (members.size() < 4 || isValidMember(members[3]));
     }
 
-    // EVENTS collection: public read, admin write.
+    function validTeamConfig(data) {
+      let limits = eventLimits(data.event);
+      let minSize = limits[0];
+      let maxSize = limits[1];
+      return validMembersList(data.members, minSize, maxSize) &&
+        (
+          (maxSize == 1 &&
+            data.participationType == 'Individual' &&
+            data.teamName == '') ||
+          (minSize >= 2 &&
+            data.participationType == 'Team' &&
+            data.teamName is string &&
+            data.teamName.size() >= 2 &&
+            data.teamName.size() <= 80)
+        );
+    }
+
+    function isValidRegistrationCreate(regId, data) {
+      return isSignedIn() &&
+        isEmailVerified() &&
+        symposiumIsOpen() &&
+        data.keys().hasOnly([
+          'uid',
+          'name',
+          'email',
+          'phone',
+          'college',
+          'department',
+          'year',
+          'event',
+          'participationType',
+          'teamName',
+          'members',
+          'createdAt'
+        ]) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.event is string &&
+        validEventId(data.event) &&
+        regId == request.auth.uid + '_' + data.event &&
+        eventIsOpen(data.event) &&
+        data.name is string &&
+        data.name.size() >= 2 &&
+        data.name.size() <= 100 &&
+        isValidEmail(data.email) &&
+        isValidIndianPhone(data.phone) &&
+        data.college is string &&
+        data.college.size() >= 2 &&
+        data.college.size() <= 150 &&
+        data.department is string &&
+        data.department.size() >= 1 &&
+        data.department.size() <= 80 &&
+        data.year is string &&
+        data.year.size() >= 1 &&
+        data.year.size() <= 30 &&
+        data.teamName is string &&
+        data.createdAt == request.time &&
+        validTeamConfig(data);
+    }
+
+    // ---------- Public Catalog Data (Signed-In Read Only, Admin Write) ----------
     match /events/{eventId} {
-      allow read: if true;
+      allow read: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
 
-    // COORDINATORS collection: public read, admin write.
     match /coordinators/{coordinatorId} {
-      allow read: if true;
+      allow read: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
 
-    // PRIZES collection: public can read published prizes; admins can read/write all prizes.
     match /prizes/{prizeId} {
-      allow read: if isAdmin() || resource.data.isPublished == true;
+      allow read: if isAdmin() || (isSignedIn() && resource.data.isPublished == true);
       allow create, update, delete: if isAdmin();
     }
 
-    // SETTINGS collection: public read, admin write.
     match /settings/{settingId} {
-      allow read: if true;
+      allow read: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
 
-    // REGISTRATION LOCKS: non-PII uniqueness tokens for (eventId + hashed email/phone).
-    // Public can `get` a specific lock doc during a transaction, NEVER `list` all locks.
-    match /registrationLocks/{lockId} {
-      allow get: if true;
-      allow list: if false;
-      allow create: if !exists(/databases/$(database)/documents/registrationLocks/$(lockId)) &&
-        request.resource.data.keys().hasAll(['eventId', 'registrationId', 'createdAt']) &&
-        request.resource.data.eventId is string &&
-        request.resource.data.registrationId is string &&
-        existsAfter(/databases/$(database)/documents/registrations/$(request.resource.data.registrationId));
-      allow update: if false;
+    // ---------- Student Registrations ----------
+    match /registrations/{registrationId} {
+      allow get: if isAdmin() || (
+        isSignedIn() && (
+          (resource != null && resource.data.uid == request.auth.uid) ||
+          (resource == null && registrationId.matches('^' + request.auth.uid + '_.*'))
+        )
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidRegistrationCreate(registrationId, request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    // ---------- Verified Login Tracking (Self Write, Admin Read) ----------
+    match /participants/{uid} {
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+      allow create, update: if isSignedIn() &&
+        isEmailVerified() &&
+        request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'lastLoginAt']) &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() >= 1 &&
+        request.resource.data.name.size() <= 120 &&
+        isValidEmail(request.resource.data.email) &&
+        request.resource.data.lastLoginAt == request.time;
       allow delete: if isAdmin();
     }
 
-    // REGISTRATIONS collection:
-    // - Students can create valid registrations for open events when symposium is open.
-    // - Students CANNOT read, list, update, or delete other students' registrations.
-    // - Only admins can read, update, or delete registrations.
-    match /registrations/{registrationId} {
-      allow read, update, delete: if isAdmin();
-      allow create: if symposiumIsOpen() &&
-        request.resource.data.registrationId == registrationId &&
-        request.resource.data.studentName is string &&
-        request.resource.data.studentName.size() >= 2 &&
-        request.resource.data.collegeName is string &&
-        request.resource.data.collegeName.size() >= 2 &&
-        request.resource.data.department is string &&
-        request.resource.data.department.size() >= 1 &&
-        request.resource.data.year is string &&
-        request.resource.data.year.size() >= 1 &&
-        isValidEmail(request.resource.data.email) &&
-        isValidIndianPhone(request.resource.data.phone) &&
-        request.resource.data.eventId is string &&
-        request.resource.data.eventName is string &&
-        request.resource.data.registrationStatus == 'confirmed' &&
-        eventExistsAndOpen(request.resource.data.eventId) &&
-        validTeamSize(request.resource.data);
+    // ---------- Default Deny Everything Else ----------
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

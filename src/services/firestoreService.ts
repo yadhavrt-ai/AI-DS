@@ -1,21 +1,18 @@
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
-  orderBy,
   query,
   runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
-  updateDoc,
   where,
-  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import type { User } from 'firebase/auth';
+import { auth, db } from '../lib/firebase';
 import {
   DEFAULT_OVERALL_PRIZE,
   DEFAULT_SETTINGS,
@@ -33,10 +30,10 @@ import type {
   TeamMember,
 } from '../types';
 import {
-  generateRegistrationId,
+  makeRegistrationDocId,
   normalizeEmail,
   normalizeIndianPhone,
-  sha256Hex,
+  OFFICIAL_EVENT_LIMITS,
 } from '../utils/validation';
 
 function requireDb() {
@@ -55,7 +52,7 @@ function toIsoString(val: unknown): string {
   return String(val);
 }
 
-// ==================== EVENTS ====================
+// ==================== EVENTS (READ ONLY) ====================
 
 export function subscribeEvents(
   onData: (events: SymposiumEvent[]) => void,
@@ -65,20 +62,20 @@ export function subscribeEvents(
     onData([]);
     return () => {};
   }
-  const q = query(collection(db, 'events'), orderBy('createdAt', 'asc'));
   return onSnapshot(
-    q,
+    collection(db, 'events'),
     (snapshot) => {
       const items: SymposiumEvent[] = snapshot.docs.map((d) => {
         const data = d.data();
+        const rule = OFFICIAL_EVENT_LIMITS[d.id];
         return {
           eventId: d.id,
-          eventName: data.eventName ?? '',
+          eventName: data.eventName ?? rule?.name ?? d.id,
           category: data.category ?? 'Technical',
           description: data.description ?? '',
-          participationType: data.participationType ?? 'Individual',
-          minTeamSize: typeof data.minTeamSize === 'number' ? data.minTeamSize : undefined,
-          maxTeamSize: Number(data.maxTeamSize ?? 1),
+          participationType: rule?.participation ?? data.participationType ?? 'Individual',
+          minTeamSize: rule?.min ?? (typeof data.minTeamSize === 'number' ? data.minTeamSize : undefined),
+          maxTeamSize: rule?.max ?? Number(data.maxTeamSize ?? 1),
           teamRuleLabel: typeof data.teamRuleLabel === 'string' ? data.teamRuleLabel : undefined,
           registrationFee: Number(data.registrationFee ?? SYMPOSIUM_FEE_PER_HEAD),
           coordinatorIds: Array.isArray(data.coordinatorIds) ? data.coordinatorIds : [],
@@ -95,37 +92,7 @@ export function subscribeEvents(
   );
 }
 
-export async function saveEvent(
-  event: Omit<SymposiumEvent, 'createdAt'>,
-  isNew: boolean
-): Promise<void> {
-  const firestore = requireDb();
-  const ref = doc(firestore, 'events', event.eventId);
-  if (isNew) {
-    await setDoc(ref, {
-      ...event,
-      createdAt: serverTimestamp(),
-    });
-  } else {
-    await updateDoc(ref, {
-      eventName: event.eventName,
-      category: event.category,
-      description: event.description,
-      participationType: event.participationType,
-      maxTeamSize: event.maxTeamSize,
-      registrationFee: event.registrationFee,
-      coordinatorIds: event.coordinatorIds,
-      registrationStatus: event.registrationStatus,
-    });
-  }
-}
-
-export async function deleteEvent(eventId: string): Promise<void> {
-  const firestore = requireDb();
-  await deleteDoc(doc(firestore, 'events', eventId));
-}
-
-// ==================== COORDINATORS ====================
+// ==================== COORDINATORS (READ ONLY) ====================
 
 export function subscribeCoordinators(
   onData: (coordinators: Coordinator[]) => void,
@@ -135,22 +102,22 @@ export function subscribeCoordinators(
     onData([]);
     return () => {};
   }
-  const q = query(collection(db, 'coordinators'));
   return onSnapshot(
-    q,
+    collection(db, 'coordinators'),
     (snapshot) => {
-      const items: Coordinator[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          coordinatorId: d.id,
-          name: data.name ?? '',
-          department: data.department ?? '',
-          phone: data.phone ?? '',
-          email: data.email ?? '',
-          assignedEvents: Array.isArray(data.assignedEvents) ? data.assignedEvents : [],
-        };
-      });
-      items.sort((a, b) => a.name.localeCompare(b.name));
+      const items: Coordinator[] = snapshot.docs
+        .map((d) => {
+          const data = d.data();
+          return {
+            coordinatorId: d.id,
+            name: data.name ?? '',
+            department: data.department ?? '',
+            phone: data.phone ?? '',
+            email: data.email ?? '',
+            assignedEvents: Array.isArray(data.assignedEvents) ? data.assignedEvents : [],
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
       onData(items);
     },
     (error) => {
@@ -159,66 +126,54 @@ export function subscribeCoordinators(
   );
 }
 
-export async function saveCoordinator(
-  coordinator: Coordinator,
-  allEvents: SymposiumEvent[]
-): Promise<void> {
-  const firestore = requireDb();
-  const batch = writeBatch(firestore);
-  const coordRef = doc(firestore, 'coordinators', coordinator.coordinatorId);
-  batch.set(coordRef, coordinator, { merge: true });
+// ==================== VERIFIED LOGIN TRACKING ====================
 
-  // Sync event.coordinatorIds so both collections stay consistent
-  for (const ev of allEvents) {
-    const shouldHave = coordinator.assignedEvents.includes(ev.eventId);
-    const currentlyHas = ev.coordinatorIds.includes(coordinator.coordinatorId);
-    if (shouldHave !== currentlyHas) {
-      const nextIds = shouldHave
-        ? [...ev.coordinatorIds, coordinator.coordinatorId]
-        : ev.coordinatorIds.filter((id) => id !== coordinator.coordinatorId);
-      batch.update(doc(firestore, 'events', ev.eventId), {
-        coordinatorIds: nextIds,
-      });
-    }
+export async function recordParticipantLogin(firebaseUser: User): Promise<void> {
+  if (!db || !firebaseUser.emailVerified || !firebaseUser.email) return;
+  try {
+    const cleanEmail = normalizeEmail(firebaseUser.email);
+    const cleanName = (
+      firebaseUser.displayName?.trim() ||
+      cleanEmail.split('@')[0] ||
+      'Participant'
+    ).slice(0, 120);
+
+    await setDoc(doc(db, 'participants', firebaseUser.uid), {
+      uid: firebaseUser.uid,
+      name: cleanName,
+      email: cleanEmail,
+      lastLoginAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking: login continues even if presence write is offline/pending
   }
-
-  await batch.commit();
 }
 
-export async function deleteCoordinator(
-  coordinatorId: string,
-  allEvents: SymposiumEvent[]
-): Promise<void> {
-  const firestore = requireDb();
-  const batch = writeBatch(firestore);
-  batch.delete(doc(firestore, 'coordinators', coordinatorId));
-
-  for (const ev of allEvents) {
-    if (ev.coordinatorIds.includes(coordinatorId)) {
-      batch.update(doc(firestore, 'events', ev.eventId), {
-        coordinatorIds: ev.coordinatorIds.filter((id) => id !== coordinatorId),
-      });
-    }
-  }
-
-  await batch.commit();
-}
-
-// ==================== PRIZES ====================
+// ==================== PRIZES (PUBLISHED READ ONLY) ====================
 
 export function subscribePublishedPrizes(
   onData: (prizes: PrizeDistribution[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
   if (!db) {
-    onData([]);
+    onData([DEFAULT_OVERALL_PRIZE]);
     return () => {};
   }
   const q = query(collection(db, 'prizes'), where('isPublished', '==', true));
   return onSnapshot(
     q,
     (snapshot) => {
-      const items = snapshot.docs.map((d) => mapPrizeDoc(d.id, d.data()));
+      const items = snapshot.docs.map((d) => ({
+        prizeId: d.id,
+        title: typeof d.data().title === 'string' ? d.data().title : undefined,
+        totalPrizePool: Number(d.data().totalPrizePool ?? SYMPOSIUM_PRIZE_POOL),
+        firstPrize: typeof d.data().firstPrize === 'number' ? d.data().firstPrize : null,
+        secondPrize: typeof d.data().secondPrize === 'number' ? d.data().secondPrize : null,
+        thirdPrize: typeof d.data().thirdPrize === 'number' ? d.data().thirdPrize : null,
+        eventId: typeof d.data().eventId === 'string' ? d.data().eventId : null,
+        isPublished: Boolean(d.data().isPublished),
+        updatedAt: d.data().updatedAt ? toIsoString(d.data().updatedAt) : undefined,
+      }));
       onData(items);
     },
     (error) => {
@@ -227,58 +182,7 @@ export function subscribePublishedPrizes(
   );
 }
 
-export function subscribeAllPrizes(
-  onData: (prizes: PrizeDistribution[]) => void,
-  onError?: (err: Error) => void
-): Unsubscribe {
-  if (!db) {
-    onData([]);
-    return () => {};
-  }
-  return onSnapshot(
-    collection(db, 'prizes'),
-    (snapshot) => {
-      const items = snapshot.docs.map((d) => mapPrizeDoc(d.id, d.data()));
-      onData(items);
-    },
-    (error) => {
-      onError?.(error);
-    }
-  );
-}
-
-function mapPrizeDoc(id: string, data: Record<string, unknown>): PrizeDistribution {
-  return {
-    prizeId: id,
-    title: typeof data.title === 'string' ? data.title : undefined,
-    totalPrizePool: Number(data.totalPrizePool ?? SYMPOSIUM_PRIZE_POOL),
-    firstPrize: typeof data.firstPrize === 'number' ? data.firstPrize : null,
-    secondPrize: typeof data.secondPrize === 'number' ? data.secondPrize : null,
-    thirdPrize: typeof data.thirdPrize === 'number' ? data.thirdPrize : null,
-    eventId: typeof data.eventId === 'string' ? data.eventId : null,
-    isPublished: Boolean(data.isPublished),
-    updatedAt: data.updatedAt ? toIsoString(data.updatedAt) : undefined,
-  };
-}
-
-export async function savePrize(prize: PrizeDistribution): Promise<void> {
-  const firestore = requireDb();
-  await setDoc(
-    doc(firestore, 'prizes', prize.prizeId),
-    {
-      ...prize,
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true }
-  );
-}
-
-export async function deletePrize(prizeId: string): Promise<void> {
-  const firestore = requireDb();
-  await deleteDoc(doc(firestore, 'prizes', prizeId));
-}
-
-// ==================== SETTINGS ====================
+// ==================== SETTINGS (READ ONLY) ====================
 
 export function subscribeSettings(
   onData: (settings: SymposiumSettings) => void,
@@ -313,12 +217,94 @@ export function subscribeSettings(
   );
 }
 
-export async function saveSettings(settings: SymposiumSettings): Promise<void> {
-  const firestore = requireDb();
-  await setDoc(doc(firestore, 'settings', 'symposium'), settings, { merge: true });
-}
+// ==================== STUDENT REGISTRATIONS ====================
 
-// ==================== REGISTRATIONS ====================
+function mapRegistrationDoc(id: string, data: Record<string, unknown>): RegistrationRecord {
+  const eventId = String(data.event ?? data.eventId ?? '');
+  const officialName =
+    OFFICIAL_EVENT_LIMITS[eventId]?.name ??
+    SAMPLE_EVENTS.find((e) => e.eventId === eventId)?.eventName ??
+    eventId;
+  const studentName = String(data.name ?? data.studentName ?? '');
+  const phone = String(data.phone ?? '');
+  const participationType =
+    data.participationType === 'Team' ? 'Team' : 'Individual';
+
+  // Support both hardened `members` array and legacy `teamMembers` + `teamLeader`
+  const rawMembers = Array.isArray(data.members)
+    ? (data.members as Array<Record<string, unknown>>).map((m) => ({
+        name: String(m.name ?? ''),
+        phone: String(m.phone ?? ''),
+        department: typeof m.department === 'string' ? m.department : '',
+        year: typeof m.year === 'string' ? m.year : '',
+      }))
+    : null;
+
+  const legacyExtra = Array.isArray(data.teamMembers)
+    ? (data.teamMembers as Array<Record<string, unknown>>).map((m) => ({
+        name: String(m.name ?? ''),
+        phone: String(m.phone ?? ''),
+        department: typeof m.department === 'string' ? m.department : '',
+        year: typeof m.year === 'string' ? m.year : '',
+      }))
+    : [];
+
+  const legacyLeader =
+    data.teamLeader && typeof data.teamLeader === 'object'
+      ? (data.teamLeader as Record<string, unknown>)
+      : null;
+
+  const members: TeamMember[] =
+    rawMembers ??
+    (participationType === 'Team'
+      ? [
+          {
+            name: String(legacyLeader?.name ?? studentName),
+            phone: String(legacyLeader?.phone ?? phone),
+            department: String(data.department ?? ''),
+            year: String(data.year ?? ''),
+          },
+          ...legacyExtra,
+        ]
+      : [
+          {
+            name: studentName,
+            phone,
+            department: String(data.department ?? ''),
+            year: String(data.year ?? ''),
+          },
+        ]);
+
+  const teamLeader =
+    participationType === 'Team' && members.length > 0
+      ? { name: members[0].name, phone: members[0].phone }
+      : null;
+
+  const teamMembers = participationType === 'Team' ? members.slice(1) : [];
+
+  return {
+    registrationId: id,
+    uid: String(data.uid ?? ''),
+    studentName,
+    collegeName: String(data.college ?? data.collegeName ?? ''),
+    department: String(data.department ?? ''),
+    year: String(data.year ?? ''),
+    email: String(data.email ?? ''),
+    phone,
+    eventId,
+    eventName: String(data.eventName ?? officialName),
+    participationType,
+    teamName: String(data.teamName ?? ''),
+    teamLeader,
+    teamMembers,
+    members,
+    createdAt: toIsoString(data.createdAt),
+    registrationStatus:
+      data.status === 'cancelled' || data.registrationStatus === 'cancelled'
+        ? 'cancelled'
+        : 'confirmed',
+  };
+}
 
 export interface SubmitRegistrationPayload {
   studentName: string;
@@ -339,208 +325,187 @@ export async function submitRegistration(
   payload: SubmitRegistrationPayload
 ): Promise<RegistrationRecord> {
   const firestore = requireDb();
+  const currentUser = auth?.currentUser;
+
+  if (!currentUser) {
+    throw new Error('You must be signed in before registering for an event.');
+  }
+  await currentUser.reload();
+  if (!currentUser.emailVerified) {
+    throw new Error(
+      'Please verify your email address first before submitting a registration.'
+    );
+  }
+  // Ensure the ID token reflects latest email_verified status
+  await currentUser.getIdToken(true);
+
+  const officialRule = OFFICIAL_EVENT_LIMITS[payload.eventId];
+  if (!officialRule) {
+    throw new Error('Selected event is invalid.');
+  }
+
+  const uid = currentUser.uid;
+  const regDocId = makeRegistrationDocId(uid, payload.eventId);
+  const regRef = doc(firestore, 'registrations', regDocId);
 
   const normalizedEmail = normalizeEmail(payload.email);
   const normalizedPhone = normalizeIndianPhone(payload.phone);
-  const emailHash = await sha256Hex(`${payload.eventId}:email:${normalizedEmail}`);
-  const phoneHash = await sha256Hex(`${payload.eventId}:phone:${normalizedPhone}`);
+  const normalizedDept = payload.department.trim();
+  const normalizedYear = payload.year.trim();
+  const normalizedCollege = payload.collegeName.trim();
+  const normalizedName = payload.studentName.trim();
 
-  const registrationId = generateRegistrationId();
-  const regRef = doc(firestore, 'registrations', registrationId);
-  const emailLockRef = doc(firestore, 'registrationLocks', `${payload.eventId}_e_${emailHash}`);
-  const phoneLockRef = doc(firestore, 'registrationLocks', `${payload.eventId}_p_${phoneHash}`);
-  const eventRef = doc(firestore, 'events', payload.eventId);
-  const settingsRef = doc(firestore, 'settings', 'symposium');
-
-  let eventName = '';
-  let eventCategory: 'Technical' | 'Non-Technical' = 'Technical';
+  let fallbackEventName = officialRule.name;
 
   await runTransaction(firestore, async (tx) => {
-    const [eventSnap, settingsSnap, emailLockSnap, phoneLockSnap] = await Promise.all([
-      tx.get(eventRef),
-      tx.get(settingsRef),
-      tx.get(emailLockRef),
-      tx.get(phoneLockRef),
-    ]);
+    const existingReg = await tx.get(regRef);
+    if (existingReg.exists()) {
+      throw new Error(
+        `You have already registered for ${fallbackEventName} (ID: ${regDocId}). Only one registration per event is allowed per account.`
+      );
+    }
 
-    if (settingsSnap.exists() && settingsSnap.data().registrationStatus === 'closed') {
+    const settingsSnap = await tx.get(doc(firestore, 'settings', 'symposium'));
+    if (
+      settingsSnap.exists() &&
+      settingsSnap.data().registrationStatus === 'closed'
+    ) {
       throw new Error('Symposium registrations are currently closed.');
     }
 
-    if (!eventSnap.exists()) {
-      throw new Error('The selected event was not found.');
+    const eventSnap = await tx.get(doc(firestore, 'events', payload.eventId));
+    if (eventSnap.exists()) {
+      const evData = eventSnap.data();
+      if (evData.eventName) fallbackEventName = String(evData.eventName);
+      if (evData.registrationStatus === 'closed') {
+        throw new Error(`Registrations for "${fallbackEventName}" are currently closed.`);
+      }
     }
 
-    const ev = eventSnap.data();
-    eventName = ev.eventName;
-    eventCategory = ev.category;
+    const members: TeamMember[] =
+      officialRule.participation === 'Individual'
+        ? [
+            {
+              name: normalizedName,
+              phone: normalizedPhone,
+              department: normalizedDept,
+              year: normalizedYear,
+            },
+          ]
+        : [
+            {
+              name: payload.teamLeaderName.trim() || normalizedName,
+              phone: normalizeIndianPhone(payload.teamLeaderPhone || normalizedPhone),
+              department: normalizedDept,
+              year: normalizedYear,
+            },
+            ...payload.teamMembers.map((m) => ({
+              name: m.name.trim(),
+              phone: normalizeIndianPhone(m.phone || ''),
+              department: (m.department ?? '').trim(),
+              year: (m.year ?? '').trim(),
+            })),
+          ];
 
-    if (ev.registrationStatus === 'closed') {
-      throw new Error(`Registrations for "${ev.eventName}" are currently closed.`);
-    }
-
-    if (emailLockSnap.exists() || phoneLockSnap.exists()) {
+    if (members.length < officialRule.min || members.length > officialRule.max) {
       throw new Error(
-        `Duplicate registration detected: This email or mobile number is already registered for "${ev.eventName}".`
+        `${fallbackEventName} requires ${
+          officialRule.min === officialRule.max
+            ? `exactly ${officialRule.min}`
+            : `${officialRule.min}–${officialRule.max}`
+        } members (got ${members.length}).`
       );
     }
 
-    if (
-      ev.participationType !== 'Both' &&
-      ev.participationType !== payload.participationType
-    ) {
-      throw new Error(
-        `"${ev.eventName}" only accepts ${ev.participationType} participation.`
-      );
-    }
-
-    const cleanedMembers =
-      payload.participationType === 'Team'
-        ? payload.teamMembers.map((m) => ({
-            name: m.name.trim(),
-            department: m.department?.trim() || '',
-            year: m.year?.trim() || '',
-            phone: m.phone ? normalizeIndianPhone(m.phone) : '',
-          }))
-        : [];
-
-    const minTeamSize = Number(ev.minTeamSize ?? (payload.participationType === 'Team' ? 2 : 1));
-    const maxTeamSize = Number(ev.maxTeamSize ?? 1);
-    const totalCount = payload.participationType === 'Team' ? 1 + cleanedMembers.length : 1;
-
-    if (payload.participationType === 'Team') {
-      if (minTeamSize === maxTeamSize && totalCount !== minTeamSize) {
-        throw new Error(
-          `"${ev.eventName}" requires exactly ${minTeamSize} members (received ${totalCount}).`
-        );
-      }
-      if (totalCount < minTeamSize) {
-        throw new Error(
-          `"${ev.eventName}" requires at least ${minTeamSize} members (received ${totalCount}).`
-        );
-      }
-      if (totalCount > maxTeamSize) {
-        throw new Error(
-          `Team size (${totalCount}) exceeds the maximum allowed (${maxTeamSize}) for "${ev.eventName}".`
-        );
-      }
-    }
-
-    const participantCount =
-      payload.participationType === 'Team' ? 1 + cleanedMembers.length : 1;
-    const feePerHead = Number(ev.registrationFee ?? SYMPOSIUM_FEE_PER_HEAD);
-    const totalFee = participantCount * feePerHead;
-
-    const docPayload = {
-      registrationId,
-      studentName: payload.studentName.trim(),
-      collegeName: payload.collegeName.trim(),
-      department: payload.department.trim(),
-      year: payload.year.trim(),
+    // Matches exact hasOnly() whitelist in firestore.rules
+    tx.set(regRef, {
+      uid,
+      name: normalizedName,
       email: normalizedEmail,
       phone: normalizedPhone,
-      eventId: payload.eventId,
-      eventName,
-      eventCategory,
-      participationType: payload.participationType,
-      teamName: payload.participationType === 'Team' ? payload.teamName.trim() : '',
-      teamLeader:
-        payload.participationType === 'Team'
-          ? {
-              name: payload.teamLeaderName.trim(),
-              phone: normalizeIndianPhone(payload.teamLeaderPhone),
-            }
-          : null,
-      teamMembers: cleanedMembers,
-      participantCount,
-      feePerHead,
-      totalFee,
-      createdAt: serverTimestamp(),
-      registrationStatus: 'confirmed',
-    };
-
-    tx.set(regRef, docPayload);
-    tx.set(emailLockRef, {
-      eventId: payload.eventId,
-      registrationId,
-      createdAt: serverTimestamp(),
-    });
-    tx.set(phoneLockRef, {
-      eventId: payload.eventId,
-      registrationId,
+      college: normalizedCollege,
+      department: normalizedDept,
+      year: normalizedYear,
+      event: payload.eventId,
+      participationType: officialRule.participation,
+      teamName:
+        officialRule.participation === 'Team' ? payload.teamName.trim() : '',
+      members: members.map((m) => ({
+        name: m.name,
+        phone: m.phone,
+        department: m.department ?? '',
+        year: m.year ?? '',
+      })),
       createdAt: serverTimestamp(),
     });
   });
 
-  const participantCount =
-    payload.participationType === 'Team' ? 1 + payload.teamMembers.length : 1;
-  const totalFee = participantCount * SYMPOSIUM_FEE_PER_HEAD;
+  const members: TeamMember[] =
+    officialRule.participation === 'Individual'
+      ? [
+          {
+            name: normalizedName,
+            phone: normalizedPhone,
+            department: normalizedDept,
+            year: normalizedYear,
+          },
+        ]
+      : [
+          {
+            name: payload.teamLeaderName.trim() || normalizedName,
+            phone: normalizeIndianPhone(payload.teamLeaderPhone || normalizedPhone),
+            department: normalizedDept,
+            year: normalizedYear,
+          },
+          ...payload.teamMembers.map((m) => ({
+            name: m.name.trim(),
+            phone: normalizeIndianPhone(m.phone || ''),
+            department: (m.department ?? '').trim(),
+            year: (m.year ?? '').trim(),
+          })),
+        ];
 
   return {
-    registrationId,
-    studentName: payload.studentName.trim(),
-    collegeName: payload.collegeName.trim(),
-    department: payload.department.trim(),
-    year: payload.year.trim(),
+    registrationId: regDocId,
+    uid,
+    studentName: normalizedName,
+    collegeName: normalizedCollege,
+    department: normalizedDept,
+    year: normalizedYear,
     email: normalizedEmail,
     phone: normalizedPhone,
     eventId: payload.eventId,
-    eventName,
-    eventCategory,
-    participationType: payload.participationType,
-    teamName: payload.participationType === 'Team' ? payload.teamName.trim() : '',
+    eventName: fallbackEventName,
+    participationType: officialRule.participation,
+    teamName: officialRule.participation === 'Team' ? payload.teamName.trim() : '',
     teamLeader:
-      payload.participationType === 'Team'
-        ? {
-            name: payload.teamLeaderName.trim(),
-            phone: normalizeIndianPhone(payload.teamLeaderPhone),
-          }
+      officialRule.participation === 'Team'
+        ? { name: members[0].name, phone: members[0].phone }
         : null,
-    teamMembers: payload.participationType === 'Team' ? payload.teamMembers : [],
-    participantCount,
-    feePerHead: SYMPOSIUM_FEE_PER_HEAD,
-    totalFee,
+    teamMembers: officialRule.participation === 'Team' ? members.slice(1) : [],
+    members,
     createdAt: new Date().toISOString(),
     registrationStatus: 'confirmed',
   };
 }
 
-export function subscribeRegistrations(
+export function subscribeMyRegistrations(
+  uid: string,
   onData: (records: RegistrationRecord[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  if (!db) {
+  if (!db || !uid) {
     onData([]);
     return () => {};
   }
-  const q = query(collection(db, 'registrations'), orderBy('createdAt', 'desc'));
+  // Query only by uid to avoid requiring a composite index; sort client-side.
+  const q = query(collection(db, 'registrations'), where('uid', '==', uid));
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: RegistrationRecord[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        return {
-          registrationId: d.id,
-          studentName: data.studentName ?? '',
-          collegeName: data.collegeName ?? '',
-          department: data.department ?? '',
-          year: data.year ?? '',
-          email: data.email ?? '',
-          phone: data.phone ?? '',
-          eventId: data.eventId ?? '',
-          eventName: data.eventName ?? '',
-          eventCategory: data.eventCategory,
-          participationType: data.participationType ?? 'Individual',
-          teamName: data.teamName ?? '',
-          teamLeader: data.teamLeader ?? null,
-          teamMembers: Array.isArray(data.teamMembers) ? data.teamMembers : [],
-          participantCount: Number(data.participantCount ?? (1 + (Array.isArray(data.teamMembers) ? data.teamMembers.length : 0))),
-          feePerHead: Number(data.feePerHead ?? SYMPOSIUM_FEE_PER_HEAD),
-          totalFee: Number(data.totalFee ?? (1 + (Array.isArray(data.teamMembers) ? data.teamMembers.length : 0)) * SYMPOSIUM_FEE_PER_HEAD),
-          createdAt: toIsoString(data.createdAt),
-          registrationStatus: data.registrationStatus ?? 'confirmed',
-        };
-      });
+      const items = snapshot.docs
+        .map((d) => mapRegistrationDoc(d.id, d.data()))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       onData(items);
     },
     (error) => {
@@ -549,70 +514,11 @@ export function subscribeRegistrations(
   );
 }
 
-export async function updateRegistration(
-  registrationId: string,
-  updates: Partial<RegistrationRecord>
-): Promise<void> {
-  const firestore = requireDb();
-  await updateDoc(doc(firestore, 'registrations', registrationId), updates);
-}
-
-export async function deleteRegistration(record: RegistrationRecord): Promise<void> {
-  const firestore = requireDb();
-  const emailHash = await sha256Hex(`${record.eventId}:email:${normalizeEmail(record.email)}`);
-  const phoneHash = await sha256Hex(
-    `${record.eventId}:phone:${normalizeIndianPhone(record.phone)}`
-  );
-
-  const batch = writeBatch(firestore);
-  batch.delete(doc(firestore, 'registrations', record.registrationId));
-  batch.delete(doc(firestore, 'registrationLocks', `${record.eventId}_e_${emailHash}`));
-  batch.delete(doc(firestore, 'registrationLocks', `${record.eventId}_p_${phoneHash}`));
-  await batch.commit();
-}
-
-// ==================== ADMIN ONE-CLICK INITIAL SEED ====================
-
-export async function seedInitialSymposiumData(): Promise<{
-  eventsAdded: number;
-  settingsCreated: boolean;
-  prizeCreated: boolean;
-}> {
-  const firestore = requireDb();
-  const batch = writeBatch(firestore);
-  let eventsAdded = 0;
-
-  for (const ev of SAMPLE_EVENTS) {
-    const ref = doc(firestore, 'events', ev.eventId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      batch.set(ref, {
-        ...ev,
-        createdAt: serverTimestamp(),
-      });
-      eventsAdded++;
-    }
-  }
-
-  let settingsCreated = false;
-  const settingsRef = doc(firestore, 'settings', 'symposium');
-  const settingsSnap = await getDoc(settingsRef);
-  if (!settingsSnap.exists()) {
-    batch.set(settingsRef, DEFAULT_SETTINGS);
-    settingsCreated = true;
-  }
-
-  let prizeCreated = false;
-  const prizeRef = doc(firestore, 'prizes', 'overall');
-  const prizeSnap = await getDoc(prizeRef);
-  if (!prizeSnap.exists()) {
-    batch.set(prizeRef, {
-      ...DEFAULT_OVERALL_PRIZE,
-      updatedAt: serverTimestamp(),
-    });
-    prizeCreated = true;
-  }
-
-  await batch.commit();
-  return { eventsAdded, settingsCreated, prizeCreated };
+export async function getMyRegistrationById(
+  registrationId: string
+): Promise<RegistrationRecord | null> {
+  if (!db || !registrationId) return null;
+  const snap = await getDoc(doc(db, 'registrations', registrationId));
+  if (!snap.exists()) return null;
+  return mapRegistrationDoc(snap.id, snap.data());
 }

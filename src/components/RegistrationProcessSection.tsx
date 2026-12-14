@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   ArrowRight,
   CheckCircle2,
@@ -7,37 +8,40 @@ import {
   IndianRupee,
   MousePointerClick,
 } from 'lucide-react';
+import { ScrollMaskText } from './CinematicMotion';
 import { ZigZagReveal } from './ZigZagReveal';
+import { useResponsiveMotion } from '../hooks/useResponsiveMotion';
 import { SYMPOSIUM_FEE_PER_HEAD } from '../lib/seedData';
 
 const STEPS = [
   {
     step: '01',
-    title: 'Select Your Event',
-    desc: 'Pick from AI NOVATIVE, MYSTERY MIND, MIND DECODE, BRAIN VOLT, or CLIP WARS.',
+    title: 'Choose Your Event',
+    desc: 'Select from AI NOVATIVE, MYSTERY MIND, MIND DECODE, BRAIN VOLT, or CLIP WARS.',
     icon: MousePointerClick,
   },
   {
     step: '02',
-    title: 'Enter Student & Team Details',
-    desc: 'Provide your personal details and team members matching the event team rule.',
+    title: 'Enter Participant Details',
+    desc: 'Fill in your college info and teammates matching the event team-size rule.',
     icon: ClipboardEdit,
   },
   {
     step: '03',
-    title: 'Review Fee Summary',
-    desc: `Registration fee is ₹${SYMPOSIUM_FEE_PER_HEAD} per head, calculated transparently before submission.`,
+    title: 'Verify Fee Breakdown',
+    desc: `Review the transparent ₹${SYMPOSIUM_FEE_PER_HEAD} per head fee before submitting your pass.`,
     icon: IndianRupee,
   },
   {
     step: '04',
-    title: 'Get Instant Confirmation ID',
-    desc: 'Receive a unique printable Registration ID saved securely in Cloud Firestore.',
+    title: 'Receive Official Pass ID',
+    desc: 'Get your printable confirmation ID stored securely under your verified account.',
     icon: CheckCircle2,
   },
 ];
 
 export const RegistrationProcessSection: React.FC = () => {
+  const { prefersReducedMotion } = useResponsiveMotion();
   return (
     <section
       id="process"
@@ -50,9 +54,11 @@ export const RegistrationProcessSection: React.FC = () => {
               <span className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">
                 How It Works
               </span>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
-                Registration <span className="text-cyber-gradient">Process</span>
-              </h2>
+              <ScrollMaskText delay={0.06}>
+                <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                  Registration <span className="text-cyber-gradient">Process</span>
+                </h2>
+              </ScrollMaskText>
             </div>
             <Link
               to="/register"
@@ -65,9 +71,14 @@ export const RegistrationProcessSection: React.FC = () => {
         </ZigZagReveal>
 
         <div className="relative mt-10 sm:mt-12">
-          {/* Subtle desktop connector line behind the 4 consecutive steps */}
-          <div
+          {/* Animated desktop connector line behind the 4 consecutive steps */}
+          <motion.div
             aria-hidden="true"
+            initial={prefersReducedMotion ? { scaleX: 1 } : { scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformOrigin: 'left' }}
             className="pointer-events-none absolute left-8 right-8 top-11 hidden h-px bg-gradient-to-r from-blue-600/45 via-blue-400/55 to-cyan-400/45 lg:block"
           />
 
@@ -79,7 +90,7 @@ export const RegistrationProcessSection: React.FC = () => {
                 delayMs={idx * 110}
                 innerClassName="h-full"
               >
-                <div className="glass-card relative z-10 flex h-full min-w-0 flex-col rounded-2xl border border-blue-500/20 p-5 transition-all hover:-translate-y-1 hover:border-cyan-400/50 sm:p-6">
+                <div className="glass-card card-cinematic relative z-10 flex h-full min-w-0 flex-col rounded-2xl border border-blue-500/20 p-5 hover:border-cyan-400/50 sm:p-6">
                   <div className="flex items-center justify-between">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-400/35 bg-blue-500/15 text-cyan-300">
                       <item.icon className="h-5 w-5" />

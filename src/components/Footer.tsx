@@ -68,8 +68,8 @@ export const Footer: React.FC<FooterProps> = ({ settings }) => {
           <Link to="/register" className="hover:text-cyan-300">
             Register
           </Link>
-          <Link to="/admin/login" className="hover:text-white">
-            Admin Portal
+          <Link to="/my-registrations" className="hover:text-cyan-300">
+            My Passes
           </Link>
         </div>
 

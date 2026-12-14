@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
 } from '../lib/seedData';
 import { isFirebaseConfigured } from '../lib/firebase';
+import { useAuth } from './AuthContext';
 import {
   subscribeCoordinators,
   subscribeEvents,
@@ -31,9 +32,29 @@ interface SymposiumDataContextValue {
 
 const SymposiumDataContext = createContext<SymposiumDataContextValue | undefined>(undefined);
 
+function mergeWithOfficialEvents(remoteEvents: SymposiumEvent[]): SymposiumEvent[] {
+  if (remoteEvents.length === 0) return DEFAULT_EVENTS_WITH_TIMESTAMPS;
+  const remoteById = new Map(remoteEvents.map((e) => [e.eventId, e]));
+  return DEFAULT_EVENTS_WITH_TIMESTAMPS.map((def) => {
+    const remote = remoteById.get(def.eventId);
+    if (!remote) return def;
+    return {
+      ...def,
+      ...remote,
+      // Keep official enforced rules if remote fields are missing
+      minTeamSize: def.minTeamSize,
+      maxTeamSize: def.maxTeamSize,
+      teamRuleLabel: def.teamRuleLabel,
+      participationType: def.participationType,
+      iconKey: def.iconKey,
+    };
+  });
+}
+
 export const SymposiumDataProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const { user } = useAuth();
   const [events, setEvents] = useState<SymposiumEvent[]>(DEFAULT_EVENTS_WITH_TIMESTAMPS);
   const [usingFallbackEvents, setUsingFallbackEvents] = useState<boolean>(true);
   const [coordinators, setCoordinators] = useState<Coordinator[]>([]);
@@ -43,24 +64,24 @@ export const SymposiumDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isFirebaseConfigured) {
+    // Hardened Firestore rules allow reads only to signed-in users.
+    if (!isFirebaseConfigured || !user) {
+      setEvents(DEFAULT_EVENTS_WITH_TIMESTAMPS);
+      setUsingFallbackEvents(true);
+      setCoordinators([]);
+      setPrizes([DEFAULT_OVERALL_PRIZE]);
+      setSettings(DEFAULT_SETTINGS);
       setLoading(false);
       return;
     }
 
     const unsubEvents = subscribeEvents(
       (data) => {
-        if (data.length > 0) {
-          setEvents(data);
-          setUsingFallbackEvents(false);
-        } else {
-          setEvents(DEFAULT_EVENTS_WITH_TIMESTAMPS);
-          setUsingFallbackEvents(true);
-        }
+        setEvents(mergeWithOfficialEvents(data));
+        setUsingFallbackEvents(data.length === 0);
         setLoading(false);
       },
       () => {
-        // Gracefully keep 2027 default events if Firestore rules are pending deployment
         setEvents(DEFAULT_EVENTS_WITH_TIMESTAMPS);
         setUsingFallbackEvents(true);
         setLoading(false);
@@ -95,7 +116,7 @@ export const SymposiumDataProvider: React.FC<{ children: React.ReactNode }> = ({
       unsubSettings();
       setError(null);
     };
-  }, []);
+  }, [user]);
 
   return (
     <SymposiumDataContext.Provider
@@ -118,7 +139,7 @@ export const SymposiumDataProvider: React.FC<{ children: React.ReactNode }> = ({
 export function useSymposiumData(): SymposiumDataContextValue {
   const ctx = useContext(SymposiumDataContext);
   if (!ctx) {
-    throw new Error('useSymposiumData must be used within a SymposiumDataProvider');
+    throw new Error('useSymposiumData must be used within SymposiumDataProvider');
   }
   return ctx;
 }

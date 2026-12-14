@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Play } from 'lucide-react';
+import { ImageClipReveal } from '../components/CinematicMotion';
 import { ZigZagReveal } from '../components/ZigZagReveal';
 
 type IntroPhase = 'video' | 'leaving' | 'college';
@@ -42,9 +43,18 @@ export const IntroPage: React.FC = () => {
     if (phase !== 'leaving') return;
     const timer = setTimeout(() => {
       setPhase('college');
-    }, 650);
+    }, 400);
     return () => clearTimeout(timer);
   }, [phase]);
+
+  // Ensure intro video never stalls longer than ~5 seconds on slow networks
+  useEffect(() => {
+    if (phase !== 'video' || autoplayBlocked) return;
+    const maxTimer = setTimeout(() => {
+      transitionToCollege();
+    }, 5300);
+    return () => clearTimeout(maxTimer);
+  }, [phase, autoplayBlocked]);
 
   useEffect(() => {
     if (phase !== 'video') return;
@@ -131,13 +141,15 @@ export const IntroPage: React.FC = () => {
           <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center">
             {/* 1. Left: College Logo at Top Center */}
             <ZigZagReveal direction="left" delayMs={40} immediate>
-              <div className="mx-auto mb-8 inline-block rounded-2xl border border-cyan-400/45 bg-white p-3.5 shadow-[0_0_48px_rgba(37,99,235,0.45)] sm:p-4">
-                <img
-                  src="/images/college-logo.png"
-                  alt="Karpagam Academy of Higher Education Logo"
-                  className="h-24 w-auto object-contain sm:h-36"
-                />
-              </div>
+              <ImageClipReveal immediate delay={0.05}>
+                <div className="mx-auto mb-8 inline-block rounded-2xl border border-cyan-400/45 bg-white p-3.5 shadow-[0_0_48px_rgba(37,99,235,0.45)] sm:p-4">
+                  <img
+                    src="/images/college-logo.png"
+                    alt="Karpagam Academy of Higher Education Logo"
+                    className="h-24 w-auto object-contain sm:h-36"
+                  />
+                </div>
+              </ImageClipReveal>
             </ZigZagReveal>
 
             {/* 2. Right: College Name */}
@@ -167,7 +179,7 @@ export const IntroPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleRegisterClick}
-                  className="group relative inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full border border-cyan-300/60 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 px-10 py-4 font-display text-sm font-bold tracking-[0.2em] text-white uppercase shadow-[0_0_38px_rgba(37,99,235,0.55)] transition-all duration-300 hover:scale-[1.03] hover:border-cyan-200 hover:shadow-[0_0_55px_rgba(34,211,238,0.7)] active:scale-[0.98] sm:px-12 sm:text-base"
+                  className="btn-cinematic group relative inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full border border-cyan-300/60 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 px-10 py-4 font-display text-sm font-bold tracking-[0.2em] text-white uppercase shadow-[0_0_38px_rgba(37,99,235,0.55)] hover:border-cyan-200 hover:shadow-[0_0_55px_rgba(34,211,238,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:px-12 sm:text-base"
                 >
                   <span>REGISTER NOW</span>
                   <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" />

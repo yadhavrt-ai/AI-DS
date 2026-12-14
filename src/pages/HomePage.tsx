@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useSymposiumData } from '../context/SymposiumDataContext';
 import { Navbar } from '../components/Navbar';
+import { BackToTopButton } from '../components/CinematicMotion';
 import { HeroSection } from '../components/HeroSection';
 import { AboutSection } from '../components/AboutSection';
 import { EventsSection } from '../components/EventsSection';
@@ -45,6 +46,7 @@ export const HomePage: React.FC = () => {
       </main>
 
       <Footer settings={settings} />
+      <BackToTopButton />
     </div>
   );
 };

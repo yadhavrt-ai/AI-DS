@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Calendar, IndianRupee, Mail, Phone } from 'lucide-react';
+import { ScrollMaskText } from './CinematicMotion';
 import { ZigZagReveal } from './ZigZagReveal';
 import {
   EVENT_LEADERS,
@@ -38,12 +39,13 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ settings }) => {
                 <span className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">
                   Contact Us
                 </span>
-                <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
-                  Have Questions? <span className="text-cyber-gradient">Reach Out.</span>
-                </h2>
+                <ScrollMaskText delay={0.06}>
+                  <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                    Have Questions? <span className="text-cyber-gradient">Reach Out.</span>
+                  </h2>
+                </ScrollMaskText>
                 <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-                  For registration assistance, event queries, or college delegations,
-                  write to our official support email or call our Event Leaders directly.
+                  Need help with event rules, team registrations, or college delegations? Write to our official support address or call an Event Leader directly.
                 </p>
               </div>
             </ZigZagReveal>
@@ -52,7 +54,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ settings }) => {
               <ZigZagReveal direction="left" delayMs={80}>
                 <a
                   href={`mailto:${supportEmail}`}
-                  className="glass-card flex min-h-[64px] items-center gap-4 rounded-2xl border border-cyan-400/25 p-4 transition-colors hover:border-cyan-400/55"
+                  className="glass-card card-cinematic flex min-h-[64px] items-center gap-4 rounded-2xl border border-cyan-400/25 p-4 hover:border-cyan-400/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                 >
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-500/10">
                     <Mail className="h-5 w-5 text-cyan-300" />
@@ -74,7 +76,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ settings }) => {
                     <a
                       key={leader.phone}
                       href={`tel:+91${leader.phone}`}
-                      className="glass-card flex min-h-[64px] items-center gap-3.5 rounded-2xl border border-blue-500/20 p-4 transition-colors hover:border-cyan-400/50"
+                      className="glass-card card-cinematic flex min-h-[64px] items-center gap-3.5 rounded-2xl border border-blue-500/20 p-4 hover:border-cyan-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                     >
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/10">
                         <Phone className="h-4 w-4 text-blue-300" />
@@ -136,14 +138,14 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ settings }) => {
                 <div className="mt-8 flex flex-wrap gap-3">
                   <Link
                     to="/register"
-                    className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-7 py-3 text-sm font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.4)] transition-all hover:brightness-110"
+                    className="btn-cinematic inline-flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-7 py-3 text-sm font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.4)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                   >
                     Register Now
                     <ArrowUpRight className="h-4 w-4" />
                   </Link>
                   <a
                     href={`mailto:${supportEmail}?subject=Symposium%202027%20Inquiry`}
-                    className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-blue-400/30 px-6 py-3 text-sm font-medium text-white transition-colors hover:border-cyan-400/60 hover:bg-blue-500/10"
+                    className="btn-cinematic inline-flex min-h-[48px] items-center gap-2 rounded-full border border-blue-400/30 px-6 py-3 text-sm font-medium text-white hover:border-cyan-400/60 hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                   >
                     Email Support
                   </a>

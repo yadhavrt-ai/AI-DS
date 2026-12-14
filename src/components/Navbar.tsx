@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, LogOut, Menu, Shield, X } from 'lucide-react';
+import { ArrowUpRight, ClipboardCheck, LogOut, Menu, X } from 'lucide-react';
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import { Logo } from './Logo';
 import { useAuth } from '../context/AuthContext';
@@ -30,7 +30,6 @@ export const Navbar: React.FC = () => {
     restDelta: 0.001,
   });
 
-  // Track active section with IntersectionObserver on /symposium or /symposium/events*
   useEffect(() => {
     if (location.pathname.startsWith('/symposium/events')) {
       setActiveSection('events');
@@ -88,7 +87,6 @@ export const Navbar: React.FC = () => {
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-blue-500/20 bg-[#02050e]/85 backdrop-blur-xl">
-      {/* Top Scroll Progress Line */}
       <motion.div
         style={{ scaleX: smoothProgress, transformOrigin: 'left' }}
         className="h-[2px] w-full bg-gradient-to-r from-blue-600 via-cyan-400 to-blue-400"
@@ -126,7 +124,7 @@ export const Navbar: React.FC = () => {
                 key={item.hash}
                 type="button"
                 onClick={() => handleNavClick(item.hash)}
-                className={`relative rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                className={`relative rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
                   isActive
                     ? 'bg-blue-500/15 text-cyan-300'
                     : 'text-zinc-300 hover:bg-blue-500/10 hover:text-cyan-200'
@@ -134,7 +132,11 @@ export const Navbar: React.FC = () => {
               >
                 {item.label}
                 {isActive && (
-                  <span className="absolute bottom-0.5 left-3 right-3 h-[2px] rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" />
+                  <motion.span
+                    layoutId="navbarActivePill"
+                    transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                    className="absolute bottom-0.5 left-3 right-3 h-[2px] rounded-full bg-gradient-to-r from-blue-500 to-cyan-400"
+                  />
                 )}
               </button>
             );
@@ -142,14 +144,19 @@ export const Navbar: React.FC = () => {
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
-          <Link
-            to="/admin/login"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/20 px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:border-cyan-400/45 hover:text-white"
-            title="Admin Login"
-          >
-            <Shield className="h-3.5 w-3.5" />
-            Admin
-          </Link>
+          {isAuthenticated && (
+            <Link
+              to="/my-registrations"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                location.pathname === '/my-registrations'
+                  ? 'border-cyan-400/55 bg-cyan-500/15 text-cyan-200'
+                  : 'border-blue-500/20 text-zinc-300 hover:border-cyan-400/45 hover:text-white'
+              }`}
+            >
+              <ClipboardCheck className="h-3.5 w-3.5 text-cyan-300" />
+              My Passes
+            </Link>
+          )}
 
           {isAuthenticated && (
             <button
@@ -165,7 +172,7 @@ export const Navbar: React.FC = () => {
 
           <Link
             to="/register"
-            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-5 py-2 text-sm font-semibold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)] transition-all hover:brightness-110 active:scale-[0.98]"
+            className="btn-cinematic inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-5 py-2 text-sm font-semibold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
           >
             Register Now
             <ArrowUpRight className="h-4 w-4" />
@@ -229,14 +236,16 @@ export const Navbar: React.FC = () => {
                   Register Now
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  to="/admin/login"
-                  onClick={() => setMobileOpen(false)}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-500/25 px-5 py-2.5 text-sm font-medium text-zinc-300"
-                >
-                  <Shield className="h-4 w-4" />
-                  Admin Portal
-                </Link>
+                {isAuthenticated && (
+                  <Link
+                    to="/my-registrations"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-500/25 px-5 py-2.5 text-sm font-medium text-cyan-200"
+                  >
+                    <ClipboardCheck className="h-4 w-4" />
+                    My Registrations
+                  </Link>
+                )}
                 {isAuthenticated && (
                   <button
                     type="button"

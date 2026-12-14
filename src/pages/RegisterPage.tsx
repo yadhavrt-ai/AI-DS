@@ -13,15 +13,26 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
+import { BackToTopButton } from '../components/CinematicMotion';
 import { ZigZagReveal } from '../components/ZigZagReveal';
 import { getTeamRuleLabel } from '../components/EventsSection';
 import { useSymposiumData } from '../context/SymposiumDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { SYMPOSIUM_FEE_PER_HEAD } from '../lib/seedData';
-import { submitRegistration } from '../services/firestoreService';
-import type { SelectedParticipationType, TeamMember } from '../types';
-import { validateRegistrationInput } from '../utils/validation';
+import {
+  subscribeMyRegistrations,
+  submitRegistration,
+} from '../services/firestoreService';
+import type {
+  RegistrationRecord,
+  SelectedParticipationType,
+  TeamMember,
+} from '../types';
+import {
+  OFFICIAL_EVENT_LIMITS,
+  validateRegistrationInput,
+} from '../utils/validation';
 
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'PG / Other'];
 
@@ -54,11 +65,21 @@ export const RegisterPage: React.FC = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [myRegistrations, setMyRegistrations] = useState<RegistrationRecord[]>([]);
   const prefilledRef = useRef(false);
 
   useEffect(() => {
     document.title = 'Tech Fest 2027 — Event Registration';
   }, []);
+
+  // Load current student's own registrations to highlight already-registered events
+  useEffect(() => {
+    if (!user?.uid) {
+      setMyRegistrations([]);
+      return;
+    }
+    return subscribeMyRegistrations(user.uid, setMyRegistrations);
+  }, [user?.uid]);
 
   // Pre-fill student name & email once from authenticated user when available
   useEffect(() => {
@@ -90,11 +111,25 @@ export const RegisterPage: React.FC = () => {
     [events, eventId]
   );
 
+  const existingRegistrationForEvent = useMemo(
+    () =>
+      selectedEvent
+        ? myRegistrations.find((r) => r.eventId === selectedEvent.eventId) ?? null
+        : null,
+    [myRegistrations, selectedEvent]
+  );
+
+  const officialRule = selectedEvent
+    ? OFFICIAL_EVENT_LIMITS[selectedEvent.eventId]
+    : undefined;
   const minTeamSize = selectedEvent
-    ? selectedEvent.minTeamSize ??
+    ? officialRule?.min ??
+      selectedEvent.minTeamSize ??
       (selectedEvent.participationType === 'Team' ? 2 : 1)
     : 1;
-  const maxTeamSize = selectedEvent ? selectedEvent.maxTeamSize : 1;
+  const maxTeamSize = selectedEvent
+    ? officialRule?.max ?? selectedEvent.maxTeamSize
+    : 1;
   const minAdditionalMembers =
     participationType === 'Team' ? Math.max(0, minTeamSize - 1) : 0;
   const maxAdditionalMembers =
@@ -337,7 +372,7 @@ export const RegisterPage: React.FC = () => {
                       </div>
                     </div>
                     <p className="mt-2 text-zinc-400">{selectedEvent.description}</p>
-                    <div className="mt-3">
+                    <div className="mt-3 flex flex-wrap items-center gap-4">
                       <Link
                         to={`/symposium/events/${encodeURIComponent(
                           selectedEvent.eventId
@@ -347,6 +382,31 @@ export const RegisterPage: React.FC = () => {
                         View Event Details →
                       </Link>
                     </div>
+                  </div>
+                )}
+
+                {existingRegistrationForEvent && (
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-4 text-xs text-emerald-200">
+                    <div>
+                      <div className="font-semibold text-emerald-300">
+                        Already Registered for {selectedEvent?.eventName}
+                      </div>
+                      <div className="mt-1 text-zinc-300">
+                        Registration ID:{' '}
+                        <span className="font-mono-code text-white">
+                          {existingRegistrationForEvent.registrationId}
+                        </span>
+                      </div>
+                    </div>
+                    <Link
+                      to={`/confirmation/${encodeURIComponent(
+                        existingRegistrationForEvent.registrationId
+                      )}`}
+                      state={{ registration: existingRegistrationForEvent }}
+                      className="rounded-full bg-emerald-500/20 px-4 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30"
+                    >
+                      View / Print Pass →
+                    </Link>
                   </div>
                 )}
 
@@ -683,7 +743,7 @@ export const RegisterPage: React.FC = () => {
                                     onChange={(e) =>
                                       handleMemberChange(idx, 'phone', e.target.value)
                                     }
-                                    placeholder="Mobile (Optional)"
+                                    placeholder="Mobile (10-digit) *"
                                     className="min-h-[40px] w-full rounded-lg border border-white/15 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-600 focus:border-cyan-400 focus:outline-none"
                                   />
                                   {errors[`teamMember_${idx}_phone`] && (
@@ -739,17 +799,18 @@ export const RegisterPage: React.FC = () => {
             </ZigZagReveal>
 
             <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-              <p className="text-xs text-zinc-500">
-                Duplicate registrations for the same event are automatically prevented.
+              <p className="text-xs text-zinc-400">
+                Each verified account may register once per event. Fee is payable at the venue registration desk.
               </p>
               <button
                 type="submit"
                 disabled={
                   submitting ||
                   symposiumClosed ||
-                  selectedEvent?.registrationStatus === 'closed'
+                  selectedEvent?.registrationStatus === 'closed' ||
+                  Boolean(existingRegistrationForEvent)
                 }
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-8 py-3.5 text-sm font-bold text-white shadow-[0_0_28px_rgba(37,99,235,0.45)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                className="btn-cinematic inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-8 py-3.5 text-sm font-bold text-white shadow-[0_0_28px_rgba(37,99,235,0.45)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 {submitting ? 'Submitting Registration...' : 'Submit Registration'}
@@ -760,6 +821,7 @@ export const RegisterPage: React.FC = () => {
       </main>
 
       <Footer settings={settings} />
+      <BackToTopButton />
     </div>
   );
 };

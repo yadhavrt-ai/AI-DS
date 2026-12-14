@@ -10,6 +10,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { Logo } from './Logo';
+import { ImageClipReveal, ScrollMaskText } from './CinematicMotion';
 import { ZigZagReveal } from './ZigZagReveal';
 import { useResponsiveMotion } from '../hooks/useResponsiveMotion';
 import { SYMPOSIUM_FEE_PER_HEAD, SYMPOSIUM_PRIZE_POOL } from '../lib/seedData';
@@ -129,10 +130,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ settings }) => {
               <span className="text-blue-200">{formattedDate}</span>
             </div>
 
-            <div className="mb-6 flex justify-center">
-              <div className="rounded-full bg-gradient-to-tr from-blue-600 via-blue-400 to-cyan-400 p-[2px] shadow-[0_0_55px_rgba(37,99,235,0.45)]">
-                <Logo size="xl" className="border-0" />
-              </div>
+            <div className="relative mb-6 flex justify-center">
+              <div
+                aria-hidden="true"
+                className="orbit-slow pointer-events-none absolute left-1/2 top-1/2 h-36 w-36 rounded-full border border-dashed border-cyan-400/25 sm:h-44 sm:w-44"
+              />
+              <ImageClipReveal immediate delay={0.08}>
+                <div className="rounded-full bg-gradient-to-tr from-blue-600 via-blue-400 to-cyan-400 p-[2px] shadow-[0_0_55px_rgba(37,99,235,0.45)]">
+                  <Logo size="xl" className="border-0" />
+                </div>
+              </ImageClipReveal>
             </div>
           </div>
         </ZigZagReveal>
@@ -140,12 +147,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ settings }) => {
         {/* 2. Right: Title + Tagline */}
         <ZigZagReveal direction="right" delayMs={140} immediate>
           <div>
-            <h1 className="font-display text-4xl font-bold tracking-[0.08em] text-white sm:text-6xl sm:tracking-[0.1em] md:text-8xl">
-              Tech Fest <span className="text-cyber-gradient">2027</span>
-            </h1>
+            <ScrollMaskText immediate delay={0.1}>
+              <h1 className="font-display text-4xl font-bold tracking-[0.08em] text-white sm:text-6xl sm:tracking-[0.1em] md:text-8xl">
+                Tech Fest <span className="text-cyber-gradient">2027</span>
+              </h1>
+            </ScrollMaskText>
 
             <p className="mt-4 font-display text-lg font-medium tracking-wide text-zinc-200 sm:text-2xl">
               Innovate. Compete. Celebrate.
+            </p>
+            <p className="mx-auto mt-3 max-w-2xl text-xs leading-relaxed text-zinc-400 sm:text-sm">
+              National-level inter-collegiate symposium hosted by the Department of Artificial Intelligence &amp; Data Science, bringing builders and problem-solvers onto one competitive stage.
             </p>
           </div>
         </ZigZagReveal>
@@ -173,7 +185,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ settings }) => {
           <div className="mt-9 flex flex-col items-center justify-center gap-3.5 sm:flex-row sm:gap-4">
             <Link
               to="/register"
-              className="group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-8 py-3.5 text-sm font-bold text-white shadow-[0_0_32px_rgba(37,99,235,0.45)] transition-all hover:brightness-110 sm:w-auto"
+              className="btn-cinematic group inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-8 py-3.5 text-sm font-bold text-white shadow-[0_0_32px_rgba(37,99,235,0.45)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:w-auto"
             >
               Register Now
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -181,7 +193,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ settings }) => {
             <button
               type="button"
               onClick={scrollToEvents}
-              className="glass-card inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-blue-400/30 px-8 py-3.5 text-sm font-semibold text-white transition-all hover:border-cyan-400/60 hover:bg-blue-500/10 sm:w-auto"
+              className="glass-card btn-cinematic inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-blue-400/30 px-8 py-3.5 text-sm font-semibold text-white hover:border-cyan-400/60 hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:w-auto"
             >
               Explore Events
               <ChevronDown className="h-4 w-4 text-cyan-300" />
@@ -206,7 +218,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ settings }) => {
               ].map((unit) => (
                 <div
                   key={unit.label}
-                  className="glass-card rounded-2xl border border-blue-500/20 px-2 py-3.5 sm:px-3 sm:py-4"
+                  className="glass-card card-cinematic rounded-2xl border border-blue-500/20 px-2 py-3.5 hover:border-cyan-400/45 sm:px-3 sm:py-4"
                 >
                   <div className="font-mono-code text-cyber-gradient text-xl font-bold sm:text-4xl">
                     {String(unit.value).padStart(2, '0')}
@@ -217,6 +229,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ settings }) => {
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="mt-10 flex justify-center">
+            <button
+              type="button"
+              onClick={() => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' })}
+              aria-label="Scroll down to explore symposium details"
+              className="scroll-cue inline-flex flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-zinc-400 transition-colors hover:text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            >
+              <span>Scroll</span>
+              <ChevronDown className="h-4 w-4 text-cyan-300" />
+            </button>
           </div>
         </ZigZagReveal>
       </motion.div>

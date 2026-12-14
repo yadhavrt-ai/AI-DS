@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
+import { BackToTopButton } from '../components/CinematicMotion';
 import { ZigZagReveal } from '../components/ZigZagReveal';
 import { getEventVisual, getTeamRuleLabel } from '../components/EventsSection';
 import { useSymposiumData } from '../context/SymposiumDataContext';
@@ -186,7 +187,7 @@ export const EventDetailPage: React.FC = () => {
                     {isOpen ? (
                       <Link
                         to={`/register?eventId=${encodeURIComponent(event.eventId)}`}
-                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-8 py-3.5 text-sm font-bold text-white shadow-[0_0_28px_rgba(37,99,235,0.45)] transition-all hover:brightness-110"
+                        className="btn-cinematic inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-8 py-3.5 text-sm font-bold text-white shadow-[0_0_28px_rgba(37,99,235,0.45)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                       >
                         Register Now for {event.eventName}
                         <ArrowRight className="h-4 w-4" />
@@ -209,6 +210,7 @@ export const EventDetailPage: React.FC = () => {
       </main>
 
       <Footer settings={settings} />
+      <BackToTopButton />
     </div>
   );
 };

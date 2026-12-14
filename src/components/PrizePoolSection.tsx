@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Award, Crown, Medal, Sparkles, Trophy } from 'lucide-react';
+import { CountUpMetric, ScrollMaskText } from './CinematicMotion';
 import { ZigZagReveal } from './ZigZagReveal';
 import { SYMPOSIUM_PRIZE_POOL } from '../lib/seedData';
 import type { PrizeDistribution, SymposiumEvent } from '../types';
@@ -82,12 +83,14 @@ export const PrizePoolSection: React.FC<PrizePoolSectionProps> = ({ prizes, even
               TOTAL PRIZE POOL
             </p>
 
-            <div className="mt-3 font-display text-5xl font-extrabold tracking-tight text-gold-gradient sm:text-7xl md:text-8xl">
-              ₹{totalPool.toLocaleString('en-IN')}
-            </div>
+            <ScrollMaskText delay={0.08}>
+              <div className="mt-3 font-display text-5xl font-extrabold tracking-tight text-gold-gradient sm:text-7xl md:text-8xl">
+                <CountUpMetric target={totalPool} prefix="₹" durationMs={1250} />
+              </div>
+            </ScrollMaskText>
 
             <p className="mt-4 font-display text-lg font-medium tracking-wide text-zinc-200">
-              Compete across all 5 flagship events and take home the championship glory.
+              Compete across all five flagship events and claim championship glory.
             </p>
           </div>
         </ZigZagReveal>
@@ -173,7 +176,7 @@ export const PrizePoolSection: React.FC<PrizePoolSectionProps> = ({ prizes, even
           <div className="mt-12 text-center">
             <Link
               to="/register"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-8 py-3.5 text-sm font-bold text-white shadow-[0_0_30px_rgba(37,99,235,0.4)] transition-transform hover:scale-[1.02]"
+              className="btn-cinematic inline-flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-8 py-3.5 text-sm font-bold text-white shadow-[0_0_30px_rgba(37,99,235,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
             >
               Register Now &amp; Compete
               <ArrowRight className="h-4 w-4" />

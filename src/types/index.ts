@@ -3,15 +3,6 @@ export type ParticipationOption = 'Individual' | 'Team' | 'Both';
 export type SelectedParticipationType = 'Individual' | 'Team';
 export type RegistrationOpenStatus = 'open' | 'closed';
 export type RegistrationRecordStatus = 'confirmed' | 'cancelled';
-export type UserRole = 'admin' | 'staff' | 'user';
-
-export interface UserProfile {
-  uid: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  createdAt: string;
-}
 
 export interface SymposiumEvent {
   eventId: string;
@@ -47,11 +38,12 @@ export interface TeamMember {
   name: string;
   department?: string;
   year?: string;
-  phone?: string;
+  phone: string;
 }
 
 export interface RegistrationRecord {
-  registrationId: string;
+  registrationId: string; // "<uid>_<eventId>"
+  uid: string;
   studentName: string;
   collegeName: string;
   department: string;
@@ -60,14 +52,11 @@ export interface RegistrationRecord {
   phone: string;
   eventId: string;
   eventName: string;
-  eventCategory?: EventCategory;
   participationType: SelectedParticipationType;
   teamName: string;
   teamLeader: TeamLeader | null;
-  teamMembers: TeamMember[];
-  participantCount?: number;
-  feePerHead?: number;
-  totalFee?: number;
+  teamMembers: TeamMember[]; // Additional teammates excluding leader for display convenience
+  members: TeamMember[]; // Full member list stored in Firestore (size = team size)
   createdAt: string;
   registrationStatus: RegistrationRecordStatus;
 }
@@ -79,7 +68,7 @@ export interface PrizeDistribution {
   firstPrize: number | null;
   secondPrize: number | null;
   thirdPrize: number | null;
-  eventId: string | null; // null / 'overall' for main ₹50,000 symposium pool
+  eventId: string | null;
   isPublished: boolean;
   updatedAt?: string;
 }
@@ -87,7 +76,7 @@ export interface PrizeDistribution {
 export interface SymposiumSettings {
   symposiumName: string;
   collegeName: string;
-  eventDate: string; // ISO datetime string
+  eventDate: string;
   venue: string;
   registrationDeadline: string;
   contactEmail: string;

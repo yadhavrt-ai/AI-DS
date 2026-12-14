@@ -1,5 +1,18 @@
 {
   "projects": {
     "default": "symposium-e8eba"
-  }
+  },
+  "targets": {
+    "symposium-e8eba": {
+      "hosting": {
+        "student": [
+          "symposium-e8eba"
+        ],
+        "admin": [
+          "symposium-e8eba-admin"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

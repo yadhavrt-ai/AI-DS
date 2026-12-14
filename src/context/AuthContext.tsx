@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -9,159 +10,131 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db, googleProvider, isFirebaseConfigured } from '../lib/firebase';
-import type { UserProfile } from '../types';
+import { auth, googleProvider, isFirebaseConfigured } from '../lib/firebase';
+import { recordParticipantLogin } from '../services/firestoreService';
 
 interface AuthContextValue {
   user: User | null;
-  profile: UserProfile | null;
-  isAuthenticated: boolean;
-  isAdmin: boolean;
   loading: boolean;
-  loginWithEmail: (email: string, password: string) => Promise<void>;
-  signupWithEmail: (name: string, email: string, password: string) => Promise<void>;
-  loginWithGoogle: () => Promise<void>;
+  isAuthenticated: boolean;
+  emailVerified: boolean;
+  needsEmailVerification: boolean;
+  isAdminClaim: boolean;
+  loginWithEmail: (email: string, password: string) => Promise<User>;
+  signupWithEmail: (name: string, email: string, password: string) => Promise<User>;
+  loginWithGoogle: () => Promise<User>;
   sendPasswordReset: (email: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
+  refreshEmailVerification: () => Promise<boolean>;
   logout: () => Promise<void>;
-  loginAdmin: (email: string, password: string) => Promise<void>;
-  loginAdminWithGoogle: () => Promise<void>;
-  logoutAdmin: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function formatFirebaseAuthError(err: unknown): string {
-  if (!(err instanceof Error)) {
-    return 'Authentication failed. Please try again.';
-  }
-  const code = (err as { code?: string }).code ?? '';
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code: unknown }).code)
+      : '';
+
   switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-      return 'Invalid email address or password. Please verify your credentials or create an account.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled. Please contact the organisers.';
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'Invalid email address or password. Please verify your credentials or create an account.';
     case 'auth/email-already-in-use':
-      return 'An account already exists with this email. Please log in instead.';
+      return 'An account with this email already exists. Please log in instead.';
     case 'auth/weak-password':
       return 'Password must be at least 6 characters long.';
-    case 'auth/too-many-requests':
-      return 'Too many failed attempts. Please wait a few minutes and try again.';
     case 'auth/popup-closed-by-user':
-      return 'Google sign-in popup was closed before finishing.';
-    case 'auth/cancelled-popup-request':
-      return 'Previous Google sign-in request was cancelled. Please try again.';
+      return 'Google sign-in popup was closed before completing login.';
     case 'auth/popup-blocked':
-      return 'Popup was blocked by your browser. Allow popups for this site and try again.';
+      return 'Popup was blocked by your browser. Please allow popups for this site and try again.';
+    case 'auth/cancelled-popup-request':
+      return 'Previous Google sign-in attempt was cancelled. Please try again.';
     case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled yet in Firebase Console (Authentication → Sign-in method).';
-    case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase Console (Authentication → Settings → Authorized domains).';
+      return 'This sign-in provider is not enabled in Firebase Authentication.';
     case 'auth/network-request-failed':
       return 'Network error. Please check your internet connection and try again.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a moment before trying again.';
     default:
-      return err.message || 'Authentication failed. Please try again.';
+      return err instanceof Error ? err.message : 'Authentication failed. Please try again.';
   }
-}
-
-async function resolveUserProfile(firebaseUser: User): Promise<UserProfile> {
-  const baseProfile: UserProfile = {
-    uid: firebaseUser.uid,
-    name: firebaseUser.displayName ?? 'Participant',
-    email: firebaseUser.email ?? '',
-    role: 'user',
-    createdAt: '',
-  };
-
-  if (!db) return baseProfile;
-
-  try {
-    const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-    if (userDoc.exists()) {
-      const data = userDoc.data();
-      return {
-        uid: firebaseUser.uid,
-        name: data.name ?? baseProfile.name,
-        email: data.email ?? baseProfile.email,
-        role: data.role === 'admin' ? 'admin' : data.role === 'staff' ? 'staff' : 'user',
-        createdAt: data.createdAt?.toDate?.()?.toISOString?.() ?? '',
-      };
-    }
-  } catch {
-    // Gracefully default to standard authenticated user if users/{uid} isn't readable
-  }
-
-  return baseProfile;
-}
-
-async function verifyAdminProfile(firebaseUser: User): Promise<UserProfile> {
-  if (!auth || !db) {
-    throw new Error('Firebase is not configured.');
-  }
-  const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
-  if (!userDoc.exists() || userDoc.data().role !== 'admin') {
-    await signOut(auth);
-    throw new Error(
-      'Access denied. This account does not have administrator privileges.'
-    );
-  }
-  const data = userDoc.data();
-  return {
-    uid: firebaseUser.uid,
-    name: data.name ?? firebaseUser.displayName ?? 'Administrator',
-    email: data.email ?? firebaseUser.email ?? '',
-    role: 'admin',
-    createdAt: data.createdAt?.toDate?.()?.toISOString?.() ?? '',
-  };
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [emailVerified, setEmailVerified] = useState<boolean>(false);
+  const [isAdminClaim, setIsAdminClaim] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(Boolean(isFirebaseConfigured));
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth) {
+    if (!auth || !isFirebaseConfigured) {
       setLoading(false);
       return;
     }
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (!firebaseUser) {
-        setUser(null);
-        setProfile(null);
-        setLoading(false);
-        return;
+      setUser(firebaseUser);
+      const verified = Boolean(firebaseUser?.emailVerified);
+      setEmailVerified(verified);
+
+      if (firebaseUser && verified) {
+        recordParticipantLogin(firebaseUser);
+        try {
+          const tokenResult = await firebaseUser.getIdTokenResult();
+          setIsAdminClaim(tokenResult.claims.admin === true);
+        } catch {
+          setIsAdminClaim(false);
+        }
+      } else {
+        setIsAdminClaim(false);
       }
 
-      const resolved = await resolveUserProfile(firebaseUser);
-      setUser(firebaseUser);
-      setProfile(resolved);
       setLoading(false);
     });
 
     return () => unsubscribe();
   }, []);
 
-  const loginWithEmail = async (email: string, password: string) => {
-    if (!auth) {
-      throw new Error('Firebase Authentication is not configured.');
+  const loginWithEmail = async (email: string, password: string): Promise<User> => {
+    if (!auth || !isFirebaseConfigured) {
+      throw new Error('Firebase Authentication is not configured in .env.');
     }
     try {
       const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
-      const resolved = await resolveUserProfile(credential.user);
+      await credential.user.reload();
       setUser(credential.user);
-      setProfile(resolved);
+      setEmailVerified(Boolean(credential.user.emailVerified));
+      if (credential.user.emailVerified) {
+        recordParticipantLogin(credential.user);
+        try {
+          const token = await credential.user.getIdTokenResult(true);
+          setIsAdminClaim(token.claims.admin === true);
+        } catch {
+          setIsAdminClaim(false);
+        }
+      } else {
+        setIsAdminClaim(false);
+      }
+      return credential.user;
     } catch (err) {
       throw new Error(formatFirebaseAuthError(err));
     }
   };
 
-  const signupWithEmail = async (name: string, email: string, password: string) => {
-    if (!auth) {
-      throw new Error('Firebase Authentication is not configured.');
+  const signupWithEmail = async (
+    name: string,
+    email: string,
+    password: string
+  ): Promise<User> => {
+    if (!auth || !isFirebaseConfigured) {
+      throw new Error('Firebase Authentication is not configured in .env.');
     }
     try {
       const credential = await createUserWithEmailAndPassword(
@@ -172,31 +145,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (name.trim()) {
         await updateProfile(credential.user, { displayName: name.trim() });
       }
-      const resolved = await resolveUserProfile(credential.user);
+      await sendEmailVerification(credential.user);
       setUser(credential.user);
-      setProfile({ ...resolved, name: name.trim() || resolved.name });
+      setEmailVerified(Boolean(credential.user.emailVerified));
+      if (credential.user.emailVerified) {
+        recordParticipantLogin(credential.user);
+        try {
+          const token = await credential.user.getIdTokenResult(true);
+          setIsAdminClaim(token.claims.admin === true);
+        } catch {
+          setIsAdminClaim(false);
+        }
+      } else {
+        setIsAdminClaim(false);
+      }
+      return credential.user;
     } catch (err) {
       throw new Error(formatFirebaseAuthError(err));
     }
   };
 
-  const loginWithGoogle = async () => {
-    if (!auth || !googleProvider) {
-      throw new Error('Firebase Google Authentication is not configured.');
+  const loginWithGoogle = async (): Promise<User> => {
+    if (!auth || !googleProvider || !isFirebaseConfigured) {
+      throw new Error('Firebase Google Authentication is not configured in .env.');
     }
     try {
       const credential = await signInWithPopup(auth, googleProvider);
-      const resolved = await resolveUserProfile(credential.user);
       setUser(credential.user);
-      setProfile(resolved);
+      setEmailVerified(Boolean(credential.user.emailVerified));
+      if (credential.user.emailVerified) {
+        recordParticipantLogin(credential.user);
+        try {
+          const token = await credential.user.getIdTokenResult(true);
+          setIsAdminClaim(token.claims.admin === true);
+        } catch {
+          setIsAdminClaim(false);
+        }
+      } else {
+        setIsAdminClaim(false);
+      }
+      return credential.user;
     } catch (err) {
       throw new Error(formatFirebaseAuthError(err));
     }
   };
 
   const sendPasswordReset = async (email: string) => {
-    if (!auth) {
-      throw new Error('Firebase Authentication is not configured.');
+    if (!auth || !isFirebaseConfigured) {
+      throw new Error('Firebase Authentication is not configured in .env.');
     }
     try {
       await sendPasswordResetEmail(auth, email.trim());
@@ -205,57 +201,62 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const resendVerificationEmail = useCallback(async () => {
+    if (!auth?.currentUser) {
+      throw new Error('No active account found. Please sign in again.');
+    }
+    try {
+      await sendEmailVerification(auth.currentUser);
+    } catch (err) {
+      throw new Error(formatFirebaseAuthError(err));
+    }
+  }, []);
+
+  const refreshEmailVerification = useCallback(async (): Promise<boolean> => {
+    if (!auth?.currentUser) return false;
+    await auth.currentUser.reload();
+    const verified = Boolean(auth.currentUser.emailVerified);
+    if (verified && auth.currentUser) {
+      // Force JWT refresh so Firestore rules see email_verified == true immediately
+      await auth.currentUser.getIdToken(true);
+      recordParticipantLogin(auth.currentUser);
+      try {
+        const token = await auth.currentUser.getIdTokenResult();
+        setIsAdminClaim(token.claims.admin === true);
+      } catch {
+        setIsAdminClaim(false);
+      }
+    }
+    setUser(auth.currentUser);
+    setEmailVerified(verified);
+    return verified;
+  }, []);
+
   const logout = async () => {
-    if (!auth) return;
-    await signOut(auth);
+    if (auth) {
+      await signOut(auth);
+    }
     setUser(null);
-    setProfile(null);
-  };
-
-  const loginAdmin = async (email: string, password: string) => {
-    if (!auth || !db) {
-      throw new Error('Firebase Authentication is not configured.');
-    }
-    try {
-      const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
-      const adminProfile = await verifyAdminProfile(credential.user);
-      setUser(credential.user);
-      setProfile(adminProfile);
-    } catch (err) {
-      throw new Error(formatFirebaseAuthError(err));
-    }
-  };
-
-  const loginAdminWithGoogle = async () => {
-    if (!auth || !db || !googleProvider) {
-      throw new Error('Firebase Google Authentication is not configured.');
-    }
-    try {
-      const credential = await signInWithPopup(auth, googleProvider);
-      const adminProfile = await verifyAdminProfile(credential.user);
-      setUser(credential.user);
-      setProfile(adminProfile);
-    } catch (err) {
-      throw new Error(formatFirebaseAuthError(err));
-    }
+    setEmailVerified(false);
+    setIsAdminClaim(false);
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        profile,
-        isAuthenticated: Boolean(user),
-        isAdmin: Boolean(user && profile?.role === 'admin'),
         loading,
+        isAuthenticated: Boolean(user && emailVerified),
+        emailVerified,
+        needsEmailVerification: Boolean(user && !emailVerified),
+        isAdminClaim,
         loginWithEmail,
         signupWithEmail,
         loginWithGoogle,
         sendPasswordReset,
+        resendVerificationEmail,
+        refreshEmailVerification,
         logout,
-        loginAdmin,
-        loginAdminWithGoogle,
-        logoutAdmin: logout,
       }}
     >
       {children}
@@ -266,7 +267,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error('useAuth must be used within AuthProvider');
   }
   return ctx;
 }

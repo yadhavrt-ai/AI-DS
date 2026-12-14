@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   Brain,
   BrainCircuit,
   Cpu,
+  Eye,
   Film,
   IndianRupee,
   Loader2,
@@ -12,6 +14,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
+import { ScrollMaskText } from './CinematicMotion';
 import { ZigZagReveal } from './ZigZagReveal';
 import { useResponsiveMotion } from '../hooks/useResponsiveMotion';
 import { SYMPOSIUM_FEE_PER_HEAD } from '../lib/seedData';
@@ -107,12 +110,13 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
               <span className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">
                 Tech Fest 2027 Lineup
               </span>
-              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
-                EXPLORE OUR <span className="text-cyber-gradient">EVENTS</span>
-              </h2>
+              <ScrollMaskText delay={0.06}>
+                <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-4xl">
+                  EXPLORE OUR <span className="text-cyber-gradient">EVENTS</span>
+                </h2>
+              </ScrollMaskText>
               <p className="mt-3 text-sm text-zinc-400">
-                Tap or click any event around the circle to open its registration form
-                directly. Registration fee is ₹{SYMPOSIUM_FEE_PER_HEAD} per head.
+                Select any event around the ring to jump straight into registration, or inspect full guidelines before you register. Registration fee is ₹{SYMPOSIUM_FEE_PER_HEAD} per head.
               </p>
             </div>
 
@@ -165,12 +169,14 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
                   return (
                     <ZigZagReveal key={ev.eventId} index={idx} delayMs={idx * 80}>
                       {isOpen ? (
-                        <Link
-                          to={`/register?eventId=${encodeURIComponent(ev.eventId)}`}
-                          aria-label={`Register for ${ev.eventName}`}
-                          className={`glass-card group flex min-h-[72px] items-center justify-between gap-3 rounded-2xl border border-blue-500/25 p-4 transition-all hover:border-cyan-400/60 active:scale-[0.99] ${visual.glow}`}
+                        <div
+                          className={`glass-card card-cinematic group flex min-h-[76px] items-center justify-between gap-2.5 rounded-2xl border border-blue-500/25 p-4 hover:border-cyan-400/60 ${visual.glow}`}
                         >
-                          <div className="flex min-w-0 items-center gap-3.5">
+                          <Link
+                            to={`/symposium/events/${encodeURIComponent(ev.eventId)}`}
+                            state={{ from: '/symposium' }}
+                            className="flex min-w-0 flex-1 items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 rounded-xl"
+                          >
                             <span
                               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${visual.iconColor}`}
                             >
@@ -191,13 +197,27 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
                                 </span>
                               </div>
                             </div>
-                          </div>
+                          </Link>
 
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-3.5 py-2 text-xs font-bold text-white">
-                            Register
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                        </Link>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <Link
+                              to={`/symposium/events/${encodeURIComponent(ev.eventId)}`}
+                              state={{ from: '/symposium' }}
+                              aria-label={`View details for ${ev.eventName}`}
+                              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-blue-400/30 bg-black/50 text-cyan-200 transition-colors hover:border-cyan-300"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Link>
+                            <Link
+                              to={`/register?eventId=${encodeURIComponent(ev.eventId)}`}
+                              aria-label={`Register for ${ev.eventName}`}
+                              className="btn-cinematic inline-flex min-h-[40px] items-center gap-1 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-3.5 py-2 text-xs font-bold text-white"
+                            >
+                              Register
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
+                        </div>
                       ) : (
                         <div className="glass-card flex items-center justify-between gap-3 rounded-2xl border border-white/10 p-4 opacity-60">
                           <div className="flex items-center gap-3">
@@ -249,27 +269,55 @@ export const EventsSection: React.FC<EventsSectionProps> = ({
                   }}
                 />
 
-                {/* CENTER HUB: "5 EVENTS" */}
-                <div className="glass-card relative z-10 flex h-52 w-52 flex-col items-center justify-center rounded-full border border-cyan-400/45 p-6 text-center shadow-[0_0_60px_rgba(37,99,235,0.38)] lg:h-64 lg:w-64">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.26em] text-cyan-300">
-                    Tech Fest 2027
-                  </span>
-                  <div className="mt-1 font-display text-6xl font-extrabold leading-none text-cyber-gradient lg:text-7xl">
-                    {events.length}
-                  </div>
-                  <div className="mt-1.5 font-display text-base font-bold tracking-[0.28em] text-white uppercase lg:text-lg">
-                    EVENTS
-                  </div>
-
-                  <div className="mt-3 min-h-[34px] text-xs leading-snug text-zinc-300">
+                {/* CENTER HUB: "5 EVENTS" with dynamic hovered event summary */}
+                <div className="glass-card relative z-10 flex h-56 w-56 flex-col items-center justify-center rounded-full border border-cyan-400/45 p-6 text-center shadow-[0_0_60px_rgba(37,99,235,0.38)] lg:h-68 lg:w-68">
+                  <AnimatePresence mode="wait">
                     {hoveredEvent ? (
-                      <span className="font-semibold text-cyan-200">
-                        Click to register for {hoveredEvent.eventName} →
-                      </span>
+                      <motion.div
+                        key={hoveredEvent.eventId}
+                        initial={{ opacity: 0, scale: 0.94 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.94 }}
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                        className="flex flex-col items-center"
+                      >
+                        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">
+                          {getTeamRuleLabel(hoveredEvent)}
+                        </span>
+                        <div className="mt-1.5 font-display text-lg font-extrabold tracking-wide text-white lg:text-xl">
+                          {hoveredEvent.eventName}
+                        </div>
+                        <p className="mt-1.5 line-clamp-3 text-[11px] leading-snug text-zinc-300">
+                          {hoveredEvent.description}
+                        </p>
+                        <span className="mt-2.5 text-[11px] font-semibold text-cyan-200">
+                          Click node to register →
+                        </span>
+                      </motion.div>
                     ) : (
-                      <span>Click any event around the ring to register</span>
+                      <motion.div
+                        key="hub-default"
+                        initial={{ opacity: 0, scale: 0.94 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.94 }}
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                        className="flex flex-col items-center"
+                      >
+                        <span className="text-[10px] font-bold uppercase tracking-[0.26em] text-cyan-300">
+                          Tech Fest 2027
+                        </span>
+                        <div className="mt-1 font-display text-6xl font-extrabold leading-none text-cyber-gradient lg:text-7xl">
+                          {events.length}
+                        </div>
+                        <div className="mt-1.5 font-display text-base font-bold tracking-[0.28em] text-white uppercase lg:text-lg">
+                          EVENTS
+                        </div>
+                        <div className="mt-3 min-h-[34px] text-xs leading-snug text-zinc-300">
+                          Click any event around the ring to register
+                        </div>
+                      </motion.div>
                     )}
-                  </div>
+                  </AnimatePresence>
                 </div>
 
                 {/* 5 Event Nodes Arranged Radially — Touch/Click opens Registration Directly */}

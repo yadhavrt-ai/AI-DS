@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildRegistrationsCSV,
-  generateRegistrationId,
+  escapeCSVField,
+  makeRegistrationDocId,
   normalizeIndianPhone,
-  sha256Hex,
   validateEmail,
   validateIndianPhone,
   validatePrizeDistribution,
@@ -11,7 +11,7 @@ import {
 } from './validation';
 import type { RegistrationRecord } from '../types';
 
-describe('AIQUBIT validation & utilities', () => {
+describe('Tech Fest 2027 validation & security utilities', () => {
   it('validates emails accurately', () => {
     expect(validateEmail('student@college.edu')).toBe(true);
     expect(validateEmail('bad-email')).toBe(false);
@@ -41,7 +41,7 @@ describe('AIQUBIT validation & utilities', () => {
       year: '3rd Year',
       email: 'arjun@mit.edu',
       phone: '9876543210',
-      eventId: 'coding-challenge',
+      eventId: 'clip-wars',
       participationType: 'Individual',
       teamName: '',
       teamLeaderName: '',
@@ -61,7 +61,7 @@ describe('AIQUBIT validation & utilities', () => {
       year: '3rd Year',
       email: 'arjun@mit.edu',
       phone: '9876543210',
-      eventId: 'coding-challenge',
+      eventId: 'clip-wars',
       participationType: 'Individual',
       teamName: '',
       teamLeaderName: '',
@@ -75,7 +75,7 @@ describe('AIQUBIT validation & utilities', () => {
     expect(closed.eventId).toBeDefined();
   });
 
-  it('enforces exact team-size rules for all five official events', () => {
+  it('enforces exact team-size rules & teammate phone for all five official events', () => {
     const base = {
       studentName: 'Priya S',
       collegeName: 'KAHE',
@@ -96,7 +96,7 @@ describe('AIQUBIT validation & utilities', () => {
         ...base,
         eventId: 'ai-novative',
         participationType: 'Team',
-        teamMembers: [{ name: 'M2' }], // 2 total -> fail
+        teamMembers: [{ name: 'Member Two', phone: '9876500001' }], // 2 total -> fail
         minTeamSize: 3,
         maxTeamSize: 3,
         allowedParticipation: 'Team',
@@ -108,7 +108,10 @@ describe('AIQUBIT validation & utilities', () => {
           ...base,
           eventId: 'ai-novative',
           participationType: 'Team',
-          teamMembers: [{ name: 'M2' }, { name: 'M3' }], // 3 total -> pass
+          teamMembers: [
+            { name: 'Member Two', phone: '9876500001' },
+            { name: 'Member Three', phone: '9876500002' },
+          ], // 3 total -> pass
           minTeamSize: 3,
           maxTeamSize: 3,
           allowedParticipation: 'Team',
@@ -123,7 +126,11 @@ describe('AIQUBIT validation & utilities', () => {
           ...base,
           eventId: 'mystery-mind',
           participationType: 'Team',
-          teamMembers: [{ name: 'M2' }, { name: 'M3' }, { name: 'M4' }], // 4 total -> pass
+          teamMembers: [
+            { name: 'Member Two', phone: '9876500001' },
+            { name: 'Member Three', phone: '9876500002' },
+            { name: 'Member Four', phone: '9876500003' },
+          ], // 4 total -> pass
           minTeamSize: 2,
           maxTeamSize: 4,
           allowedParticipation: 'Team',
@@ -137,7 +144,11 @@ describe('AIQUBIT validation & utilities', () => {
         ...base,
         eventId: 'brain-volt',
         participationType: 'Team',
-        teamMembers: [{ name: 'M2' }, { name: 'M3' }, { name: 'M4' }], // 4 total -> fail
+        teamMembers: [
+          { name: 'Member Two', phone: '9876500001' },
+          { name: 'Member Three', phone: '9876500002' },
+          { name: 'Member Four', phone: '9876500003' },
+        ], // 4 total -> fail
         minTeamSize: 2,
         maxTeamSize: 3,
         allowedParticipation: 'Team',
@@ -150,7 +161,7 @@ describe('AIQUBIT validation & utilities', () => {
         ...base,
         eventId: 'clip-wars',
         participationType: 'Team',
-        teamMembers: [{ name: 'M2' }],
+        teamMembers: [{ name: 'Member Two', phone: '9876500001' }],
         minTeamSize: 1,
         maxTeamSize: 1,
         allowedParticipation: 'Individual',
@@ -158,33 +169,34 @@ describe('AIQUBIT validation & utilities', () => {
     ).toBeDefined();
   });
 
-  it('generates AQ26-prefixed registration IDs and deterministic lock hashes', async () => {
-    const id = generateRegistrationId();
-    expect(id).toMatch(/^AQ26-[A-Z0-9]{6}$/);
-
-    const h1 = await sha256Hex('coding-challenge:email:user@test.com');
-    const h2 = await sha256Hex('coding-challenge:email:user@test.com');
-    const h3 = await sha256Hex('debugging:email:user@test.com');
-    expect(h1).toBe(h2);
-    expect(h1).not.toBe(h3);
+  it('builds deterministic <uid>_<eventId> registration doc IDs', () => {
+    expect(makeRegistrationDocId('user123', 'ai-novative')).toBe('user123_ai-novative');
   });
 
-  it('builds properly escaped CSV output', () => {
+  it('sanitizes CSV formula injection and builds valid CSV rows', () => {
+    expect(escapeCSVField('=CMD()')).toBe("'=CMD()");
+    expect(escapeCSVField('+1234')).toBe("'+1234");
+
     const sample: RegistrationRecord[] = [
       {
-        registrationId: 'AQ26-AB12CD',
+        registrationId: 'user123_mystery-mind',
+        uid: 'user123',
         studentName: 'Meera, R.',
         collegeName: 'ABC "Tech" College',
         department: 'CSE',
         year: '4th Year',
         email: 'meera@abc.edu',
         phone: '9876543210',
-        eventId: 'project-expo',
-        eventName: 'Project Expo',
+        eventId: 'mystery-mind',
+        eventName: 'MYSTERY MIND',
         participationType: 'Team',
         teamName: 'Alpha',
         teamLeader: { name: 'Meera, R.', phone: '9876543210' },
-        teamMembers: [{ name: 'Karthik' }],
+        teamMembers: [{ name: 'Karthik', phone: '9876500009' }],
+        members: [
+          { name: 'Meera, R.', phone: '9876543210' },
+          { name: 'Karthik', phone: '9876500009' },
+        ],
         createdAt: '2026-12-10T10:00:00.000Z',
         registrationStatus: 'confirmed',
       },
@@ -192,8 +204,7 @@ describe('AIQUBIT validation & utilities', () => {
     const csv = buildRegistrationsCSV(sample);
     expect(csv).toContain('"Meera, R."');
     expect(csv).toContain('"ABC ""Tech"" College"');
-    expect(csv).toContain('AQ26-AB12CD');
-    expect(csv).toContain('Total Fee (INR)');
+    expect(csv).toContain('user123_mystery-mind');
     expect(csv).toContain(',2,400,');
   });
 });

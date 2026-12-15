@@ -106,7 +106,11 @@ export const IntroPage: React.FC = () => {
             autoPlay
             muted
             playsInline
+            disablePictureInPicture
+            disableRemotePlayback
+            controlsList="nodownload noplaybackrate nofullscreen"
             preload="auto"
+            onContextMenu={(e) => e.preventDefault()}
             onEnded={transitionToCollege}
             onError={transitionToCollege}
           >

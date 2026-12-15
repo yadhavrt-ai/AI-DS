@@ -110,6 +110,9 @@
   max-height: none;
   object-fit: contain;
   object-position: center center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 @media (max-width: 767px) and (orientation: portrait) {

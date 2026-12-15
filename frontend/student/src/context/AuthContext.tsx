@@ -45,7 +45,7 @@ export function formatFirebaseAuthError(err: unknown): string {
     case 'auth/user-not-found':
     case 'auth/wrong-password':
     case 'auth/invalid-credential':
-      return 'Invalid email address or password. Please verify your credentials or create an account.';
+      return 'Invalid email or password. If this is a new email, click "Create New Account". If you used Google Sign-In before, click "Continue with Google" or "Forgot Password?" to set a password.';
     case 'auth/email-already-in-use':
       return 'An account with this email already exists. Please log in instead.';
     case 'auth/weak-password':

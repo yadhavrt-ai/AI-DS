@@ -22,4 +22,4 @@ dist-ssr/
 *firebase-adminsdk*.json
 serviceAccountKey*.json
 service-account*.json
-scripts/admin-claims/key.json
+backend/admin-claims/key.json

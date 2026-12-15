@@ -1,12 +1,12 @@
 {
   "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
+    "rules": "backend/firestore.rules",
+    "indexes": "backend/firestore.indexes.json"
   },
   "hosting": [
     {
       "target": "student",
-      "public": "dist",
+      "public": "frontend/student/dist",
       "ignore": [
         "firebase.json",
         "**/.*",
@@ -50,7 +50,7 @@
     },
     {
       "target": "admin",
-      "public": "admin-app/dist",
+      "public": "frontend/admin/dist",
       "ignore": [
         "firebase.json",
         "**/.*",

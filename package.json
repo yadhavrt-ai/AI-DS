@@ -1,31 +1,14 @@
 {
-  "name": "aiqubit-symposium",
+  "name": "techfest-2027-symposium",
   "private": true,
   "version": "1.0.0",
-  "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "lint": "tsc --noEmit"
-  },
-  "dependencies": {
-    "firebase": "^11.4.0",
-    "framer-motion": "^12.4.10",
-    "lucide-react": "^0.479.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-router-dom": "^7.3.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.0.12",
-    "@types/react": "^19.0.10",
-    "@types/react-dom": "^19.0.4",
-    "@vitejs/plugin-react": "^4.3.4",
-    "tailwindcss": "^4.0.12",
-    "typescript": "^5.7.3",
-    "vite": "^6.2.1",
-    "vitest": "^3.0.8"
+    "dev": "npm --prefix frontend/student run dev",
+    "dev:admin": "npm --prefix frontend/admin run dev",
+    "build:student": "npm --prefix frontend/student run build",
+    "build:admin": "npm --prefix frontend/admin run build",
+    "build": "npm run build:student && npm run build:admin",
+    "test": "npm --prefix frontend/student run test",
+    "lint": "npm --prefix frontend/student run lint && npm --prefix frontend/admin run lint"
   }
 }

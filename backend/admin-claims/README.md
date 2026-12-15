@@ -6,24 +6,24 @@ Run these scripts **locally on your laptop only** — never deploy them to hosti
 1. Open [Firebase Console](https://console.firebase.google.com/) -> **symposium-e8eba**.
 2. Click the gear icon -> **Project settings** -> **Service accounts**.
 3. Click **Generate new private key** and download the `.json` file.
-4. Save it as `scripts/admin-claims/serviceAccountKey.json` (this filename is in `.gitignore`).
+4. Save it as `backend/admin-claims/serviceAccountKey.json` (this filename is in `.gitignore`).
 
 ## 2. Install Dependency & Set Admin Claim
 Make sure the faculty/organiser Google account has signed in to the site (or exists in Firebase Authentication -> Users) first, then run:
 
 ```powershell
-cd D:\Symposim\scripts\admin-claims
+cd D:\Symposim\backend\admin-claims
 npm install
 node setAdmin.mjs faculty1@gmail.com organiser2@gmail.com
 ```
 
 ## 3. Remove Admin Access Anytime
 ```powershell
-cd D:\Symposim\scripts\admin-claims
+cd D:\Symposim\backend\admin-claims
 node removeAdmin.mjs oldadmin@gmail.com
 ```
 
 ## 4. Keep the Service Account Key Safe
-- **NEVER** put `serviceAccountKey.json` inside `src/`, `public/`, or `admin-app/`.
+- **NEVER** put `serviceAccountKey.json` inside `frontend/` or commit it to Git.
 - **NEVER** commit it to GitHub (`.gitignore` blocks it, but always double-check `git status`).
 - **DELETE** `serviceAccountKey.json` from your laptop (and Downloads / Recycle Bin) immediately after setting your admins. If a key is ever leaked, revoke it immediately in Google Cloud Console -> IAM & Admin -> Service Accounts.

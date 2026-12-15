@@ -44,7 +44,7 @@ Complete these manual steps in your browser so your project stays locked down on
 1. **Firebase Console -> Project Settings -> Users and permissions**:
    - Remove any former students/organisers from last year who should no longer manage `symposium-e8eba`.
 2. **Firebase Console -> Authentication -> Users**:
-   - Delete any compromised or old admin accounts from last year, and run `scripts/admin-claims/removeAdmin.mjs <email>` if any remain.
+   - Delete any compromised or old admin accounts from last year, and run `backend/admin-claims/removeAdmin.mjs <email>` if any remain.
 3. Also delete any old `users/{uid}` Firestore documents with `role: "admin"` from last year in **Firestore Database** if present.
 
 ## 7. Turn On Google 2-Step Verification (2FA) for All Admin Accounts

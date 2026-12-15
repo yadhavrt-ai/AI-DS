@@ -10,11 +10,11 @@ Never put admin pages inside the public student website. Use **either** Option A
 1. Push your updated repo to GitHub (make sure `admin-app/.env` is NOT committed — `.gitignore` ignores it).
 2. Log in to [Cloudflare Dashboard](https://dash.cloudflare.com/) -> **Workers & Pages** -> **Create** -> **Pages** -> **Connect to Git**.
 3. Select your GitHub repo and configure:
-   - **Root directory:** `admin-app`
+   - **Root directory:** `frontend/admin`
    - **Framework preset:** `Vite`
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`
-4. Under **Environment variables (Production & Preview)**, add all 7 `VITE_FIREBASE_*` keys from `admin-app/.env`.
+4. Under **Environment variables (Production & Preview)**, add all 7 `VITE_FIREBASE_*` keys from `frontend/admin/.env`.
 5. Deploy! You will get a production domain like `https://techfest-admin.pages.dev`.
 
 ### 2. Lock the entire site behind Cloudflare Access (Free up to 50 users)
@@ -39,10 +39,6 @@ If you want both sites hosted inside Firebase (`symposium-e8eba.web.app` for stu
 1. Build both apps:
    ```powershell
    npm run build
-   cd admin-app
-   npm install
-   npm run build
-   cd ..
    ```
 2. Create the second site (one-time) and apply hosting target:
    ```powershell
@@ -55,4 +51,4 @@ If you want both sites hosted inside Firebase (`symposium-e8eba.web.app` for stu
    firebase deploy --project symposium-e8eba
    ```
 4. Add `symposium-e8eba-admin.web.app` to **Firebase Console -> Authentication -> Settings -> Authorized domains**.
-5. Remember: Only users with `{ admin: true }` custom claim (set via `scripts/admin-claims/setAdmin.mjs`) can read/write admin data, and any other Google account is signed out immediately.
+5. Remember: Only users with `{ admin: true }` custom claim (set via `backend/admin-claims/setAdmin.mjs`) can read/write admin data, and any other Google account is signed out immediately.

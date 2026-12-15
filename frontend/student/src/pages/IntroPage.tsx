@@ -146,11 +146,11 @@ export const IntroPage: React.FC = () => {
             {/* 1. Left: College Logo at Top Center */}
             <ZigZagReveal direction="left" delayMs={40} immediate>
               <ImageClipReveal immediate delay={0.05}>
-                <div className="mx-auto mb-8 inline-block rounded-2xl border border-cyan-400/45 bg-white p-3.5 shadow-[0_0_48px_rgba(37,99,235,0.45)] sm:p-4">
+                <div className="mx-auto mb-8 flex h-36 w-36 items-center justify-center overflow-hidden rounded-full border-2 border-cyan-400/55 bg-white p-4 shadow-[0_0_48px_rgba(37,99,235,0.45)] sm:h-48 sm:w-48 sm:p-5">
                   <img
                     src="/images/college-logo.png"
                     alt="Karpagam Academy of Higher Education Logo"
-                    className="h-24 w-auto object-contain sm:h-36"
+                    className="h-full w-full object-contain"
                   />
                 </div>
               </ImageClipReveal>

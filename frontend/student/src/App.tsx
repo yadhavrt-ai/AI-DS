@@ -45,30 +45,9 @@ export const App: React.FC = () => {
                 <Route path="/" element={<IntroPage />} />
                 <Route path="/login" element={<AuthPage />} />
                 <Route path="/auth" element={<Navigate to="/login" replace />} />
-                <Route
-                  path="/symposium"
-                  element={
-                    <ProtectedUserRoute>
-                      <HomePage />
-                    </ProtectedUserRoute>
-                  }
-                />
-                <Route
-                  path="/symposium/events"
-                  element={
-                    <ProtectedUserRoute>
-                      <EventsPage />
-                    </ProtectedUserRoute>
-                  }
-                />
-                <Route
-                  path="/symposium/events/:eventId"
-                  element={
-                    <ProtectedUserRoute>
-                      <EventDetailPage />
-                    </ProtectedUserRoute>
-                  }
-                />
+                <Route path="/symposium" element={<HomePage />} />
+                <Route path="/symposium/events" element={<EventsPage />} />
+                <Route path="/symposium/events/:eventId" element={<EventDetailPage />} />
                 <Route path="/home" element={<Navigate to="/symposium" replace />} />
                 <Route
                   path="/register"

@@ -64,7 +64,7 @@ export const AuthPage: React.FC = () => {
     if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
       return raw;
     }
-    return '/symposium';
+    return '/register';
   })();
 
   const handleLogoutAndSwitch = async () => {
@@ -241,14 +241,14 @@ export const AuthPage: React.FC = () => {
 
       <div className="relative z-10 mx-auto flex w-full max-w-md items-center justify-between">
         <Link
-          to="/"
+          to="/symposium"
           className="inline-flex items-center gap-2 text-xs font-medium text-zinc-400 transition-colors hover:text-blue-300"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Intro
+          Back to Symposium Home
         </Link>
         <span className="text-[11px] uppercase tracking-widest text-zinc-500">
-          Participant Portal
+          Participant Registration
         </span>
       </div>
 
@@ -378,7 +378,36 @@ export const AuthPage: React.FC = () => {
             ) : (
               <>
                 {mode !== 'forgot' && (
-                  <div className="mt-6 grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-black/60 p-1">
+                  <div className="mt-6">
+                    <button
+                      type="button"
+                      onClick={handleGoogleLogin}
+                      disabled={submitting || googleSubmitting}
+                      className="btn-cinematic inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-6 py-3 text-sm font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50"
+                    >
+                      {googleSubmitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                          <path
+                            fill="currentColor"
+                            d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27c3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10c5.35 0 9.25-3.67 9.25-9.09c0-1.15-.15-1.81-.15-1.81Z"
+                          />
+                        </svg>
+                      )}
+                      {googleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
+                    </button>
+
+                    <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-widest text-zinc-500">
+                      <div className="h-px flex-1 bg-white/10" />
+                      <span>or sign in with email</span>
+                      <div className="h-px flex-1 bg-white/10" />
+                    </div>
+                  </div>
+                )}
+
+                {mode !== 'forgot' && (
+                  <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-black/60 p-1">
                     <button
                       type="button"
                       onClick={() => switchMode('login')}
@@ -514,7 +543,7 @@ export const AuthPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={submitting || googleSubmitting}
-                    className="btn-cinematic mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-400 px-6 py-3 text-sm font-bold text-white shadow-[0_0_24px_rgba(37,99,235,0.45)] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50"
+                    className="btn-cinematic mt-2 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-blue-400/40 bg-black/70 px-6 py-3 text-sm font-semibold text-white hover:border-cyan-400/60 hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50"
                   >
                     {submitting ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -528,14 +557,14 @@ export const AuthPage: React.FC = () => {
                     {submitting
                       ? 'Please wait...'
                       : mode === 'login'
-                        ? 'Login'
+                        ? 'Login with Email'
                         : mode === 'signup'
                           ? 'Create New Account'
                           : 'Send Reset Email'}
                   </button>
                 </form>
 
-                {mode === 'forgot' ? (
+                {mode === 'forgot' && (
                   <div className="mt-5 text-center">
                     <button
                       type="button"
@@ -545,33 +574,6 @@ export const AuthPage: React.FC = () => {
                       ← Back to Login
                     </button>
                   </div>
-                ) : (
-                  <>
-                    <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-widest text-zinc-500">
-                      <div className="h-px flex-1 bg-white/10" />
-                      <span>or</span>
-                      <div className="h-px flex-1 bg-white/10" />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleGoogleLogin}
-                      disabled={submitting || googleSubmitting}
-                      className="btn-cinematic inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full border border-white/20 bg-black/70 px-6 py-3 text-sm font-semibold text-white hover:border-blue-400/50 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50"
-                    >
-                      {googleSubmitting ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-                          <path
-                            fill="currentColor"
-                            d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27c3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10c5.35 0 9.25-3.67 9.25-9.09c0-1.15-.15-1.81-.15-1.81Z"
-                          />
-                        </svg>
-                      )}
-                      {googleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
-                    </button>
-                  </>
                 )}
               </>
             )}

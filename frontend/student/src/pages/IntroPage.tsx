@@ -89,8 +89,8 @@ export const IntroPage: React.FC = () => {
     }
   };
 
-  const handleRegisterClick = () => {
-    navigate('/login');
+  const handleEnterSymposium = () => {
+    navigate('/symposium');
   };
 
   return (
@@ -173,15 +173,15 @@ export const IntroPage: React.FC = () => {
               </p>
             </ZigZagReveal>
 
-            {/* 5. Left: REGISTER NOW Button */}
+            {/* 5. Left: Enter Symposium Button */}
             <ZigZagReveal direction="left" delayMs={440} immediate>
               <div className="mt-10 flex justify-center">
                 <button
                   type="button"
-                  onClick={handleRegisterClick}
+                  onClick={handleEnterSymposium}
                   className="btn-cinematic group relative inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full border border-cyan-300/60 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 px-10 py-4 font-display text-sm font-bold tracking-[0.2em] text-white uppercase shadow-[0_0_38px_rgba(37,99,235,0.55)] hover:border-cyan-200 hover:shadow-[0_0_55px_rgba(34,211,238,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:px-12 sm:text-base"
                 >
-                  <span>REGISTER NOW</span>
+                  <span>EXPLORE SYMPOSIUM</span>
                   <ArrowRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" />
                 </button>
               </div>

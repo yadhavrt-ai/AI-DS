@@ -64,8 +64,7 @@ export const SymposiumDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Hardened Firestore rules allow reads only to signed-in users.
-    if (!isFirebaseConfigured || !user) {
+    if (!isFirebaseConfigured) {
       setEvents(DEFAULT_EVENTS_WITH_TIMESTAMPS);
       setUsingFallbackEvents(true);
       setCoordinators([]);
@@ -88,10 +87,12 @@ export const SymposiumDataProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     );
 
-    const unsubCoords = subscribeCoordinators(
-      (data) => setCoordinators(data),
-      () => setCoordinators([])
-    );
+    const unsubCoords = user
+      ? subscribeCoordinators(
+          (data) => setCoordinators(data),
+          () => setCoordinators([])
+        )
+      : () => {};
 
     const unsubPrizes = subscribePublishedPrizes(
       (data) => {
